@@ -1,0 +1,325 @@
+"use server";
+
+/**
+ * Journey writes — segment create, update and delete, plus the extraction
+ * endpoint behind the paste-to-parse modal.
+ *
+ * Every action here is a POST endpoint reachable without ever loading the
+ * page, so each one re-derives the acting user from the session and calls
+ * `requireMembership` on the tripId itself (invariant 5). The trip layout
+ * having done that check is not enough.
+ *
+ * Invariant 1: cost arrives from the form as dollars and is converted to
+ * integer cents exactly once, here at the boundary.
+ *
+ * Invariant 4: `extractConfirmation` returns a candidate and nothing more.
+ * `parseConfirmation` below hands that candidate straight back to the UI for a
+ * human to review; only `saveSegment` writes, and it reads the reviewed form
+ * fields, never the extraction result.
+ */
+
+import { revalidatePath } from "next/cache";
+import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { db } from "@/db";
+import { memberships, segmentChanges, segments } from "@/db/schema";
+import { requireMembership } from "@/lib/auth";
+import { parseDollarsToCents } from "@/lib/money";
+import { extractConfirmation, ExtractionError, toUtcInstant } from "@/lib/extract";
+import { compareWindows, type Presence } from "@/lib/overlap";
+import { listJourneys, presencesOf } from "@/lib/journeys";
+import { isValidTimezone } from "@/lib/timezones";
+import type { ExtractionResult } from "@/lib/extract";
+
+export interface SegmentFormState {
+    error?: string;
+    fieldErrors?: Record<string, string>;
+    values?: Record<string, string>;
+    /** Set on success so the client can close the dialog and show the result. */
+    ok?: boolean;
+    /** Populated when the saved segment shortened the full-group window. */
+    shrink?: {
+        beforeHours: number;
+        afterHours: number;
+        deltaHours: number;
+    };
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{2}:\d{2}$/;
+
+const SegmentSchema = z.object({
+    segmentId: z.string().uuid().optional().or(z.literal("")),
+    membershipId: z.string().uuid("Pick whose journey this is."),
+    kind: z.enum(["arrival", "departure"]),
+    date: z.string().regex(DATE, "Use the date picker."),
+    time: z.string().regex(TIME, "Enter a time."),
+    timezone: z.string().refine(isValidTimezone, "Pick the timezone of that airport."),
+    origin: z.string().trim().max(120).optional().or(z.literal("")),
+    destination: z.string().trim().max(120).optional().or(z.literal("")),
+    carrier: z.string().trim().max(120).optional().or(z.literal("")),
+    confirmationCode: z.string().trim().max(60).optional().or(z.literal("")),
+    cost: z.string().optional().or(z.literal("")),
+    parsedFromText: z.string().optional().or(z.literal("")),
+});
+
+/**
+ * Create or update one segment.
+ *
+ * The member whose journey this is comes from the form, because an organizer
+ * may enter a flight on someone else's behalf — but that membership is
+ * verified to belong to *this* trip before anything is written, so a stray id
+ * cannot attach a segment to another trip's roster.
+ */
+export async function saveSegment(
+    tripId: string,
+    _prev: SegmentFormState,
+    formData: FormData,
+): Promise<SegmentFormState> {
+    const { user } = await requireMembership(tripId);
+
+    const raw = {
+        segmentId: String(formData.get("segmentId") ?? ""),
+        membershipId: String(formData.get("membershipId") ?? ""),
+        kind: String(formData.get("kind") ?? ""),
+        date: String(formData.get("date") ?? ""),
+        time: String(formData.get("time") ?? ""),
+        timezone: String(formData.get("timezone") ?? ""),
+        origin: String(formData.get("origin") ?? ""),
+        destination: String(formData.get("destination") ?? ""),
+        carrier: String(formData.get("carrier") ?? ""),
+        confirmationCode: String(formData.get("confirmationCode") ?? ""),
+        cost: String(formData.get("cost") ?? ""),
+        parsedFromText: String(formData.get("parsedFromText") ?? ""),
+    };
+
+    const parsed = SegmentSchema.safeParse(raw);
+    if (!parsed.success) {
+        const fieldErrors: Record<string, string> = {};
+        for (const issue of parsed.error.issues) {
+            const key = String(issue.path[0] ?? "form");
+            fieldErrors[key] ??= issue.message;
+        }
+        return { fieldErrors, values: raw };
+    }
+
+    const v = parsed.data;
+
+    // The membership must belong to this trip. Without this check a valid
+    // uuid from another trip would write a segment across the boundary.
+    const [target] = await db
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(and(eq(memberships.id, v.membershipId), eq(memberships.tripId, tripId)));
+
+    if (!target) {
+        return { error: "That person is not on this trip.", values: raw };
+    }
+
+    // A wall-clock time at the airport becomes the UTC instant we store
+    // (invariant 2). The zone is the airport's, not the destination's: a
+    // departure from home leaves on home's clock.
+    const datetimeUtc = toUtcInstant(`${v.date}T${v.time}`, v.timezone);
+    if (!datetimeUtc) {
+        return { fieldErrors: { date: "That is not a real date and time." }, values: raw };
+    }
+
+    const cents = parseDollarsToCents(v.cost ?? "");
+    if (cents === "invalid") {
+        return { fieldErrors: { cost: "Enter an amount like 612.40." }, values: raw };
+    }
+
+    // Snapshot the window before the write so the banner can report a shrink.
+    const before = await presencesForTrip(tripId);
+
+    const values = {
+        membershipId: v.membershipId,
+        kind: v.kind,
+        datetimeUtc,
+        origin: v.origin || null,
+        destination: v.destination || null,
+        carrier: v.carrier || null,
+        confirmationCode: v.confirmationCode || null,
+        costCents: cents,
+        parsedFromText: v.parsedFromText || null,
+    };
+
+    let writtenSegmentId: string;
+
+    if (v.segmentId) {
+        // Scope the update by membership as well as id, so a segment id from
+        // another trip cannot be edited through this endpoint.
+        const updated = await db
+            .update(segments)
+            .set(values)
+            .where(and(eq(segments.id, v.segmentId), eq(segments.membershipId, v.membershipId)))
+            .returning({ id: segments.id });
+
+        if (updated.length === 0) {
+            return { error: "That journey no longer exists.", values: raw };
+        }
+        writtenSegmentId = updated[0].id;
+    } else {
+        const [inserted] = await db
+            .insert(segments)
+            .values(values)
+            .returning({ id: segments.id });
+        writtenSegmentId = inserted.id;
+    }
+
+    const after = await presencesForTrip(tripId);
+    const shrink = compareWindows(before, after);
+
+    // Record how this write moved the window, while both halves are in hand.
+    // After the fact the "before" is unrecoverable — `segments` keeps only the
+    // current state — and the overview's standing banner needs exactly that.
+    await recordWindowChange({
+        tripId,
+        membershipId: v.membershipId,
+        segmentId: writtenSegmentId,
+        changedBy: user.id,
+        action: v.segmentId ? "update" : "create",
+        beforeHours: shrink.beforeHours,
+        afterHours: shrink.afterHours,
+    });
+
+    revalidatePath(`/trips/${tripId}/journeys`);
+    revalidatePath(`/trips/${tripId}`);
+
+    return {
+        ok: true,
+        shrink: shrink.shrinks
+            ? {
+                  beforeHours: shrink.beforeHours,
+                  afterHours: shrink.afterHours,
+                  deltaHours: shrink.deltaHours,
+              }
+            : undefined,
+    };
+}
+
+export interface DeleteSegmentState {
+    error?: string;
+    ok?: boolean;
+}
+
+/** Remove a segment. Scoped to this trip's roster, like every other write. */
+export async function deleteSegment(
+    tripId: string,
+    _prev: DeleteSegmentState,
+    formData: FormData,
+): Promise<DeleteSegmentState> {
+    const { user } = await requireMembership(tripId);
+
+    const segmentId = String(formData.get("segmentId") ?? "");
+    if (!segmentId) return { error: "Nothing to delete." };
+
+    // Join through memberships so the delete can only ever reach a segment
+    // belonging to this trip.
+    const [row] = await db
+        .select({ id: segments.id, membershipId: segments.membershipId })
+        .from(segments)
+        .innerJoin(memberships, eq(memberships.id, segments.membershipId))
+        .where(and(eq(segments.id, segmentId), eq(memberships.tripId, tripId)));
+
+    if (!row) return { error: "That journey no longer exists." };
+
+    // Removing a leg moves the window too — usually widening it, but deleting
+    // the wrong one can collapse it, so the same pair is recorded either way.
+    const before = await presencesForTrip(tripId);
+
+    await db.delete(segments).where(eq(segments.id, segmentId));
+
+    const after = await presencesForTrip(tripId);
+    const shrink = compareWindows(before, after);
+
+    await recordWindowChange({
+        tripId,
+        membershipId: row.membershipId,
+        // The segment is gone; the audit row outlives it deliberately.
+        segmentId: null,
+        changedBy: user.id,
+        action: "delete",
+        beforeHours: shrink.beforeHours,
+        afterHours: shrink.afterHours,
+    });
+
+    revalidatePath(`/trips/${tripId}/journeys`);
+    revalidatePath(`/trips/${tripId}`);
+
+    return { ok: true };
+}
+
+/**
+ * Append one row to the window-change audit.
+ *
+ * Deliberately best-effort: the segment write has already committed and is the
+ * user's actual intent. If the audit insert fails, the journey must still be
+ * saved — losing a banner is a far smaller harm than rejecting a flight the
+ * user correctly entered.
+ */
+async function recordWindowChange(entry: {
+    tripId: string;
+    membershipId: string;
+    segmentId: string | null;
+    changedBy: string;
+    action: "create" | "update" | "delete";
+    beforeHours: number;
+    afterHours: number;
+}) {
+    try {
+        await db.insert(segmentChanges).values(entry);
+    } catch (error) {
+        console.error("Failed to record window change", error);
+    }
+}
+
+/* --- Paste to parse ------------------------------------------------------ */
+
+export interface ParseState {
+    error?: string;
+    result?: ExtractionResult;
+    /** Echoed back so the save step can store it for audit. */
+    sourceText?: string;
+}
+
+/**
+ * Run the extractor over pasted text and hand the candidate to the UI.
+ *
+ * This deliberately writes nothing. It is the only path from the modal to the
+ * model, and it ends by returning a value — the human then edits those fields
+ * in a real form and `saveSegment` persists what they confirmed, not what the
+ * model said (invariant 4).
+ */
+export async function parseConfirmation(
+    tripId: string,
+    _prev: ParseState,
+    formData: FormData,
+): Promise<ParseState> {
+    await requireMembership(tripId);
+
+    const sourceText = String(formData.get("sourceText") ?? "");
+
+    try {
+        const result = await extractConfirmation(sourceText);
+        return { result, sourceText };
+    } catch (error) {
+        if (error instanceof ExtractionError) return { error: error.message, sourceText };
+
+        // An API outage or a missing key should read as "type it in yourself",
+        // not as a stack trace.
+        console.error("Extraction failed:", error);
+        return {
+            error: "Could not reach the parser just now. Enter the details manually.",
+            sourceText,
+        };
+    }
+}
+
+/* --- Helpers ------------------------------------------------------------- */
+
+/** The presences the overlap solver sees for this trip, right now. */
+async function presencesForTrip(tripId: string): Promise<Presence[]> {
+    const { journeys } = await listJourneys(tripId);
+    return presencesOf(journeys);
+}

@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Chat · Quorum</title>
+<meta name="description" content="Trip chat, with decisions promoted into durable objects." />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="assets/quorum.css" />
+</head>
+
+<!--
+  PORTS TO: app/(trip)/[tripId]/chat/page.tsx
+  Components on this page:
+    <ChatThread />        bubbles, system cards, embedded item cards
+    <ChatComposer />
+    <ChatRail />          members / pinned / quick links
+                          On phone the rail becomes its own tab (see #rail).
+-->
+
+<body>
+<a href="#main" class="q-skip-link">Skip to main content</a>
+
+<div class="q-shell">
+    <div data-slot="sidebar"></div>
+
+    <div class="q-main">
+        <div data-slot="topbar"></div>
+
+        <main id="main" class="q-content">
+
+            <!-- Phone-only tabs: the chat rail becomes its own tab -->
+            <div class="q-segmented w-full mb-4 lg:hidden" role="tablist" aria-label="Chat sections">
+                <button type="button" class="q-segmented-btn flex-1" role="tab"
+                        aria-selected="true" aria-controls="thread" id="tab-thread">
+                    Messages
+                </button>
+                <button type="button" class="q-segmented-btn flex-1" role="tab"
+                        aria-selected="false" aria-controls="rail" id="tab-rail">
+                    Trip info
+                </button>
+            </div>
+
+            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
+
+                <!-- ===== Thread ===== -->
+                <section class="q-card flex flex-col min-h-[70vh] lg:h-[calc(100vh-190px)]"
+                         id="thread" role="tabpanel" aria-labelledby="tab-thread"
+                         aria-label="Trip chat">
+
+                    <!-- Thread header -->
+                    <div class="flex items-center gap-4 px-5 py-4 border-b border-[var(--border)]">
+                        <div class="flex-1 min-w-0">
+                            <h2 class="q-card-title">Trip chat</h2>
+                            <p class="q-caption mt-0.5 tabular">6 members · 12 new</p>
+                        </div>
+                        <button type="button" class="q-btn q-btn-quiet !p-2">
+                            <span data-icon="search"></span><span class="q-sr-only">Search messages</span>
+                        </button>
+                        <button type="button" class="q-btn q-btn-quiet !py-2 !px-2.5 gap-1.5">
+                            <span data-icon="users"></span>
+                            <span class="text-[14px] tabular">6</span>
+                            <span class="q-sr-only">View members</span>
+                        </button>
+                    </div>
+
+                    <!-- Messages -->
+                    <div class="flex-1 overflow-y-auto p-5 space-y-5" id="messages"></div>
+
+                    <!-- Composer -->
+                    <div class="p-4 border-t border-[var(--border)]">
+                        <form class="flex items-center gap-2 p-1.5 pl-4 rounded-lg
+                                     border border-[var(--border-strong)] bg-[var(--surface)]"
+                              onsubmit="return false">
+                            <label class="q-sr-only" for="composer">Message the group</label>
+                            <input id="composer" type="text" placeholder="Message the group"
+                                   class="flex-1 min-w-0 bg-transparent border-0 outline-0 text-[14px] py-2" />
+
+                            <button type="button" class="q-btn q-btn-quiet !p-2">
+                                <span data-icon="paperclip"></span>
+                                <span class="q-sr-only">Attach a file</span>
+                            </button>
+                            <button type="button" class="q-btn q-btn-quiet !p-2">
+                                <span data-icon="at"></span>
+                                <span class="q-sr-only">Mention someone</span>
+                            </button>
+                            <button type="submit" class="q-btn q-btn-primary !p-2.5 !rounded-full">
+                                <span data-icon="send"></span>
+                                <span class="q-sr-only">Send message</span>
+                            </button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- ===== Rail ===== -->
+                <div class="grid gap-6 content-start hidden lg:grid" id="rail"
+                     role="tabpanel" aria-labelledby="tab-rail">
+
+                    <section class="q-card p-5" aria-labelledby="members-heading">
+                        <h2 id="members-heading" class="q-card-title mb-4">Members</h2>
+                        <ul class="space-y-3" id="member-list"></ul>
+                    </section>
+
+                    <section class="q-card p-5" aria-labelledby="pinned-heading">
+                        <h2 id="pinned-heading" class="q-card-title mb-4">Pinned</h2>
+                        <ul class="space-y-1">
+                            <li><a href="#" class="flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg
+                                                   hover:bg-[#fbfaf7] transition-colors text-[14px]">
+                                <span class="text-[var(--text-muted)]" data-icon="pin"></span>
+                                Airbnb address &amp; check-in code</a></li>
+                            <li><a href="#" class="flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg
+                                                   hover:bg-[#fbfaf7] transition-colors text-[14px]">
+                                <span class="text-[var(--text-muted)]" data-icon="pin"></span>
+                                Badge pickup is Thu 4pm</a></li>
+                        </ul>
+                    </section>
+
+                    <section class="q-card p-5" aria-labelledby="links-heading">
+                        <h2 id="links-heading" class="q-card-title mb-4">Quick links</h2>
+                        <ul class="space-y-1">
+                            <li><a href="overview.html" class="flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg
+                                                               hover:bg-[#fbfaf7] transition-colors text-[14px]">
+                                <span class="text-[var(--text-muted)]" data-icon="calendar"></span>
+                                Timeline</a></li>
+                            <li><a href="expenses.html" class="flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg
+                                                               hover:bg-[#fbfaf7] transition-colors text-[14px]">
+                                <span class="text-[var(--text-muted)]" data-icon="receipt"></span>
+                                Expenses</a></li>
+                            <li><a href="balance.html" class="flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg
+                                                              hover:bg-[#fbfaf7] transition-colors text-[14px]">
+                                <span class="text-[var(--text-muted)]" data-icon="scale"></span>
+                                Balance</a></li>
+                        </ul>
+                    </section>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<div data-slot="tabbar"></div>
+
+<script src="assets/quorum.js"></script>
+<script>
+(function () {
+    "use strict";
+
+    QUORUM.mountShell("chat", "Chat");
+
+    function hydrateIcons(root) {
+        (root || document).querySelectorAll("[data-icon]").forEach(function (el) {
+            el.outerHTML = QUORUM.icon(el.dataset.icon, Number(el.dataset.size) || 20);
+        });
+    }
+
+    /* ---- ChatThread ------------------------------------------------------ */
+    var messages = [
+        { kind: "msg", from: "liz",  time: "10:24am", text: "Just landed! Waiting on bags at PDX." },
+        { kind: "msg", from: "maya", time: "10:28am", text: "My return flight got moved up to Sunday morning." },
+
+        /* Inline system card — the overlap solver reporting a change */
+        { kind: "system", icon: "calendar",
+          title: "Overlap window changed",
+          body: "41h → 19h after Maya's flight change",
+          action: { label: "See timeline", href: "overview.html" } },
+
+        { kind: "msg", from: "jae", time: "10:31am", text: "That really cuts into Saturday." },
+
+        /* Message with an inline embedded item card */
+        { kind: "msg", from: "liz", time: "10:33am", text: "How about karaoke Saturday night?",
+          embed: {
+              icon: "mic", title: "Karaoke",
+              meta: "Sat 26 Oct · 10:00pm · ~$15 each",
+              going: ["liz", "maya", "jae"]
+          } },
+
+        { kind: "msg", from: "sam", time: "10:35am", text: "I'm in. Noah?" }
+    ];
+
+    function bubble(m) {
+        var member = QUORUM.byId[m.from];
+
+        var embed = m.embed
+            ? '<div class="q-card mt-2 p-3 flex items-start gap-3 max-w-[420px]">' +
+                  '<span class="w-12 h-12 rounded-md grid place-items-center shrink-0 ' +
+                        'bg-[var(--primary-tint)] text-[var(--primary)]">' +
+                      QUORUM.icon(m.embed.icon, 22) + '</span>' +
+                  '<div class="min-w-0 flex-1">' +
+                      '<p class="text-[14px] font-semibold">' + m.embed.title + '</p>' +
+                      '<p class="q-caption mt-0.5 tabular">' + m.embed.meta + '</p>' +
+                      '<div class="flex items-center gap-2.5 mt-2.5 flex-wrap">' +
+                          QUORUM.avatarStack(m.embed.going, "xs") +
+                          '<span class="text-[13px] text-[var(--text-muted)] tabular">' +
+                              m.embed.going.length + ' going</span>' +
+                          '<button type="button" class="q-btn q-btn-primary !py-1.5 !px-3.5 ' +
+                                  '!text-[13px] ml-auto">I\'m in</button>' +
+                      '</div>' +
+                  '</div>' +
+              '</div>'
+            : '';
+
+        return '' +
+        '<div class="flex items-start gap-3">' +
+            QUORUM.avatar(m.from, "md") +
+            '<div class="min-w-0 flex-1">' +
+                '<p class="flex items-baseline gap-2.5 mb-1.5">' +
+                    '<span class="text-[14px] font-semibold">' + member.first + '</span>' +
+                    '<span class="text-[13px] text-[var(--text-muted)] tabular">' + m.time + '</span>' +
+                '</p>' +
+                '<p class="q-bubble">' + m.text + '</p>' +
+                embed +
+            '</div>' +
+        '</div>';
+    }
+
+    function systemCard(m) {
+        return '' +
+        '<div class="q-system-card ml-0 sm:ml-[44px]" role="status">' +
+            '<span class="w-9 h-9 rounded-lg grid place-items-center shrink-0 ' +
+                  'bg-[var(--primary)] text-white">' + QUORUM.icon(m.icon, 19) + '</span>' +
+            '<div class="min-w-0 flex-1">' +
+                '<p class="text-[14px] font-semibold">' + m.title + '</p>' +
+                '<p class="q-caption mt-0.5 tabular">' + m.body + '</p>' +
+            '</div>' +
+            '<a href="' + m.action.href + '" class="q-btn q-btn-secondary !py-2 !px-3.5 !text-[13px] shrink-0">' +
+                m.action.label + '</a>' +
+        '</div>';
+    }
+
+    document.getElementById("messages").innerHTML =
+        messages.map(function (m) {
+            return m.kind === "system" ? systemCard(m) : bubble(m);
+        }).join("") +
+        '<div class="flex items-center gap-4 pt-2">' +
+            '<span class="flex-1 h-px bg-[var(--border)]"></span>' +
+            '<span class="q-caption">Today</span>' +
+            '<span class="flex-1 h-px bg-[var(--border)]"></span>' +
+        '</div>';
+
+    /* ---- ChatRail: members ----------------------------------------------- */
+    /* Presence is text, with the online dot only as a redundant cue. */
+    var presence = {
+        sam:  { label: "Online",     online: true },
+        liz:  { label: "Arrived",    online: false },
+        maya: { label: "In transit", online: false },
+        jae:  { label: "Arrived",    online: false },
+        noah: { label: "Not booked", online: false },
+        alex: { label: "Not booked", online: false }
+    };
+
+    document.getElementById("member-list").innerHTML =
+        ["sam", "liz", "maya", "jae", "noah", "alex"].map(function (id) {
+            var m = QUORUM.byId[id], p = presence[id];
+            return '' +
+            '<li class="flex items-center gap-3">' +
+                QUORUM.avatar(id, "md") +
+                '<span class="text-[14px] font-medium flex-1 min-w-0 truncate">' + m.first + '</span>' +
+                '<span class="flex items-center gap-2 text-[13px] ' +
+                      (p.online ? 'text-[var(--success)] font-medium' : 'text-[var(--text-muted)]') + '">' +
+                    (p.online
+                        ? '<span class="w-2 h-2 rounded-full bg-[var(--success)]" aria-hidden="true"></span>'
+                        : '') +
+                    p.label +
+                '</span>' +
+            '</li>';
+        }).join("");
+
+    hydrateIcons();
+
+    /* ---- Phone tabs: thread vs rail -------------------------------------- */
+    var tabThread = document.getElementById("tab-thread");
+    var tabRail = document.getElementById("tab-rail");
+    var thread = document.getElementById("thread");
+    var rail = document.getElementById("rail");
+
+    function showTab(which) {
+        var isThread = which === "thread";
+        /* Only applies below lg; the grid classes take over above it. */
+        thread.classList.toggle("hidden", !isThread);
+        thread.classList.toggle("lg:flex", true);
+        rail.classList.toggle("hidden", isThread);
+        rail.classList.toggle("lg:grid", true);
+
+        [[tabThread, isThread], [tabRail, !isThread]].forEach(function (pair) {
+            pair[0].setAttribute("aria-selected", String(pair[1]));
+        });
+    }
+
+    tabThread.addEventListener("click", function () { showTab("thread"); });
+    tabRail.addEventListener("click", function () { showTab("rail"); });
+})();
+</script>
+</body>
+</html>

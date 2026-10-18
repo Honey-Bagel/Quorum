@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Balance · Quorum</title>
+<meta name="description" content="What the trip actually cost each person." />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="assets/quorum.css" />
+</head>
+
+<!--
+  PORTS TO: app/(trip)/[tripId]/balance/page.tsx
+  Components on this page:
+    <BalanceStats />        stat card row
+    <BurdenChart />         Total burden per person  (lib/burden.ts)
+    <RebalancePanel />      slider + live preview    (lib/rebalance.ts)
+    <SettleUpList />        simplified transfers     (lib/settle.ts)
+-->
+
+<body>
+<a href="#main" class="q-skip-link">Skip to main content</a>
+
+<div class="q-shell">
+    <div data-slot="sidebar"></div>
+
+    <div class="q-main">
+        <div data-slot="topbar"></div>
+
+        <main id="main" class="q-content">
+
+            <!-- ===== Page header ===== -->
+            <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="q-page-title">Balance</h1>
+                    <p class="q-caption mt-1.5">What the trip actually cost each person</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button type="button" class="q-btn q-btn-secondary" id="export-btn">
+                        <span data-icon="upload"></span> Export
+                    </button>
+                    <button type="button" class="q-btn q-btn-primary" id="settle-btn"
+                            aria-expanded="false" aria-controls="settle-panel">
+                        Settle up
+                    </button>
+                </div>
+            </div>
+
+            <!-- ===== Stat cards ===== -->
+            <section aria-label="Trip cost summary"
+                     class="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6">
+
+                <div class="q-card p-5">
+                    <p class="q-stat-label">Total trip</p>
+                    <p class="q-stat-figure mt-2.5" id="stat-total">$4,912</p>
+                    <p class="q-caption mt-1.5">travel + shared</p>
+                </div>
+
+                <div class="q-card p-5">
+                    <p class="q-stat-label">Spread</p>
+                    <p class="q-stat-figure mt-2.5" id="stat-spread">$422</p>
+                    <p class="q-caption mt-1.5">between highest and lowest</p>
+                </div>
+
+                <div class="q-card p-5">
+                    <p class="q-stat-label">Transfers needed</p>
+                    <p class="q-stat-figure mt-2.5 tabular" id="stat-transfers">3</p>
+                    <p class="q-caption mt-1.5">simplified from 9</p>
+                </div>
+            </section>
+
+            <!-- ===== Burden chart ===== -->
+            <section class="q-card p-5 sm:p-6 mb-6" aria-labelledby="burden-heading">
+
+                <div class="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <h2 id="burden-heading" class="q-card-title">Total burden per person</h2>
+
+                        <!-- Legend: each segment carries a label, so color is never the sole carrier -->
+                        <ul class="flex flex-wrap items-center gap-5 mt-3" aria-label="Chart legend">
+                            <li class="flex items-center gap-2 text-[13px]">
+                                <span class="q-legend-dot" style="background:var(--burden-travel)"></span>Travel
+                            </li>
+                            <li class="flex items-center gap-2 text-[13px]">
+                                <span class="q-legend-dot" style="background:var(--burden-lodging)"></span>Lodging
+                            </li>
+                            <li class="flex items-center gap-2 text-[13px]">
+                                <span class="q-legend-dot" style="background:var(--burden-shared)"></span>Shared
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="q-segmented" role="group" aria-label="Burden view">
+                        <button type="button" class="q-segmented-btn" data-view="current"
+                                aria-pressed="true">Current</button>
+                        <button type="button" class="q-segmented-btn" data-view="rebalanced"
+                                aria-pressed="false">Rebalanced</button>
+                    </div>
+                </div>
+
+                <!-- Desktop / tablet chart -->
+                <div class="mt-6 hidden sm:block">
+                    <div class="relative" id="burden-chart">
+                        <!-- Average marker; the label is text, not a color cue -->
+                        <p class="q-caption text-[12px] absolute -top-1 -translate-x-1/2 whitespace-nowrap
+                                  bg-[var(--surface)] px-2 z-10"
+                           id="avg-label" style="left:46%">Average $696</p>
+
+                        <div class="relative pt-6" id="burden-rows">
+                            <div class="q-average-line" id="avg-line" style="left:46%"></div>
+                            <!-- rows injected -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Phone: stacked cards, figure right-aligned -->
+                <ul class="mt-5 sm:hidden space-y-4" id="burden-cards"></ul>
+
+                <p class="q-sr-only" id="burden-summary"></p>
+            </section>
+
+            <!-- ===== Rebalance ===== -->
+            <section class="q-card overflow-hidden" aria-labelledby="rebalance-heading">
+
+                <div class="flex items-center gap-3 px-5 sm:px-6 py-4
+                            bg-[var(--sidebar)] border-b border-[var(--border)]">
+                    <span class="text-[var(--primary)]" data-icon="scale"></span>
+                    <h2 id="rebalance-heading" class="q-card-title">Rebalance shared costs</h2>
+                </div>
+
+                <div class="p-5 sm:p-6 grid gap-8 lg:grid-cols-[1fr_auto_minmax(320px,0.8fr)]">
+
+                    <!-- Adjustment slider -->
+                    <div>
+                        <label for="rebalance-slider" class="q-stat-label block mb-4">Adjustment</label>
+
+                        <input type="range" id="rebalance-slider" class="q-range"
+                               min="0" max="2" step="1" value="1"
+                               aria-describedby="rebalance-note"
+                               aria-valuetext="Partly adjusted" />
+
+                        <div class="flex justify-between mt-3 text-[13px]">
+                            <span class="text-[var(--text-muted)]">Split evenly</span>
+                            <span class="font-semibold" id="slider-label">Partly adjusted</span>
+                            <span class="text-[var(--text-muted)] text-right">Equal burden</span>
+                        </div>
+
+                        <p class="q-caption mt-5" id="rebalance-note">
+                            Shifts shared-expense weights toward people who spent less getting here
+                        </p>
+                    </div>
+
+                    <div class="hidden lg:block w-px bg-[var(--border)]" aria-hidden="true"></div>
+
+                    <!-- Live preview -->
+                    <div class="lg:pl-2 border-t lg:border-t-0 border-[var(--border)] pt-6 lg:pt-0">
+                        <p class="q-stat-label mb-4">Preview</p>
+
+                        <div class="flex items-center gap-4 flex-wrap">
+                            <span class="text-[14px] text-[var(--text-muted)] w-[52px]">Spread</span>
+                            <span class="q-stat-figure" id="preview-from">$422</span>
+                            <span class="text-[var(--text-muted)]" data-icon="arrowRight"></span>
+                            <span class="q-stat-figure text-[var(--primary)]" id="preview-to">$180</span>
+                        </div>
+
+                        <p class="q-caption mt-3" id="preview-deltas"
+                           role="status" aria-live="polite">
+                            Maya pays $94 less · Noah pays $88 more
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-3 mt-6 lg:justify-end">
+                            <button type="button" class="q-btn q-btn-secondary" id="reset-btn">Reset</button>
+                            <button type="button" class="q-btn q-btn-primary">Apply to expenses</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== Settle up (revealed from the header button) ===== -->
+            <section id="settle-panel" class="q-card p-5 sm:p-6 mt-6" hidden
+                     aria-labelledby="settle-heading">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <h2 id="settle-heading" class="q-card-title">Settle up</h2>
+                        <p class="q-caption mt-1.5">
+                            3 transfers clear every balance, simplified from 9
+                        </p>
+                    </div>
+                    <button type="button" class="q-btn q-btn-quiet -mt-1 -mr-1" id="settle-close">
+                        <span data-icon="close"></span><span class="q-sr-only">Close settle up</span>
+                    </button>
+                </div>
+
+                <ul class="mt-5 divide-y divide-[var(--border)]" id="transfer-list"></ul>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<div data-slot="tabbar"></div>
+
+<script src="assets/quorum.js"></script>
+<script>
+(function () {
+    "use strict";
+
+    QUORUM.mountShell("balance", "Balance");
+
+    /* Fill any <span data-icon="name"> placeholder. */
+    document.querySelectorAll("[data-icon]").forEach(function (el) {
+        el.outerHTML = QUORUM.icon(el.dataset.icon, Number(el.dataset.size) || 20);
+    });
+
+    var B = QUORUM.burden;
+    var maxTotal = Math.max.apply(null, B.rows.map(function (r) { return r.total; }));
+
+    /* Chart scale: leave room on the right for the total figure column. */
+    var CHART_MAX_PCT = 97;
+
+    /* ---- BurdenChart: desktop rows --------------------------------------- */
+    function rowMarkup(r) {
+        var m = QUORUM.byId[r.id];
+        var scale = (r.total / maxTotal) * CHART_MAX_PCT;
+        var seg = function (key, cls) {
+            var pct = (r[key] / r.total) * 100;
+            return '<div class="q-burden-seg ' + cls + '" style="width:' + pct + '%"' +
+                   ' title="' + key + ' ' + QUORUM.money(r[key]) + '"></div>';
+        };
+
+        return '' +
+            '<div class="grid grid-cols-[150px_1fr_78px] items-center gap-4 py-2.5">' +
+                '<div class="flex items-center gap-3 min-w-0">' +
+                    QUORUM.avatar(r.id, "md") +
+                    '<span class="min-w-0">' +
+                        '<span class="text-[14px] font-medium truncate block">' + m.first + '</span>' +
+                    '</span>' +
+                '</div>' +
+                '<div class="q-burden-track" style="width:' + scale + '%"' +
+                     ' role="img" aria-label="' + m.first + ': travel ' + QUORUM.money(r.travel) +
+                     ', lodging ' + QUORUM.money(r.lodging) + ', shared ' + QUORUM.money(r.shared) +
+                     ', total ' + QUORUM.money(r.total) + '">' +
+                    seg("travel", "q-burden-travel") +
+                    seg("lodging", "q-burden-lodging") +
+                    seg("shared", "q-burden-shared") +
+                '</div>' +
+                '<span class="text-[15px] font-semibold tabular text-right">' +
+                    QUORUM.money(r.total) + '</span>' +
+            '</div>';
+    }
+
+    document.getElementById("burden-rows").insertAdjacentHTML(
+        "beforeend", B.rows.map(rowMarkup).join("")
+    );
+
+    /* Average line sits at the average's position on the same scale. */
+    var avgPct = (B.average / maxTotal) * CHART_MAX_PCT;
+    /* The bar column starts after the 150px name column + 16px gap. */
+    var avgLeft = "calc(150px + 1rem + (100% - 150px - 1rem - 78px - 1rem) * " + (avgPct / 100) + ")";
+    document.getElementById("avg-line").style.left = avgLeft;
+    document.getElementById("avg-label").style.left = avgLeft;
+    document.getElementById("avg-label").textContent = "Average " + QUORUM.money(B.average);
+
+    /* ---- BurdenChart: phone cards ---------------------------------------- */
+    function cardMarkup(r) {
+        var m = QUORUM.byId[r.id];
+        var seg = function (key, cls) {
+            return '<div class="q-burden-seg ' + cls + '" style="width:' +
+                   ((r[key] / r.total) * 100) + '%"></div>';
+        };
+
+        return '' +
+            '<li>' +
+                '<div class="flex items-center justify-between gap-3 mb-2">' +
+                    '<span class="flex items-center gap-2.5 min-w-0">' +
+                        QUORUM.avatar(r.id, "sm") +
+                        '<span class="text-[14px] font-medium truncate">' + m.first + '</span>' +
+                    '</span>' +
+                    '<span class="text-[15px] font-semibold tabular">' + QUORUM.money(r.total) + '</span>' +
+                '</div>' +
+                '<div class="q-burden-track" style="width:' + ((r.total / maxTotal) * 100) + '%">' +
+                    seg("travel", "q-burden-travel") +
+                    seg("lodging", "q-burden-lodging") +
+                    seg("shared", "q-burden-shared") +
+                '</div>' +
+                '<p class="q-caption mt-1.5 tabular">' +
+                    'Travel ' + QUORUM.money(r.travel) +
+                    ' · Lodging ' + QUORUM.money(r.lodging) +
+                    ' · Shared ' + QUORUM.money(r.shared) +
+                '</p>' +
+            '</li>';
+    }
+
+    document.getElementById("burden-cards").innerHTML = B.rows.map(cardMarkup).join("");
+
+    document.getElementById("burden-summary").textContent =
+        "Burden ranges from " + QUORUM.money(B.rows[0].total) + " (" +
+        QUORUM.byId[B.highest].first + ") down to " +
+        QUORUM.money(B.rows[B.rows.length - 1].total) + " (" +
+        QUORUM.byId[B.lowest].first + "). Average " + QUORUM.money(B.average) + ".";
+
+    /* ---- SettleUpList ---------------------------------------------------- */
+    document.getElementById("transfer-list").innerHTML = QUORUM.transfers.list.map(function (t) {
+        var from = QUORUM.byId[t.from], to = QUORUM.byId[t.to];
+        return '' +
+            '<li class="flex flex-wrap items-center gap-3 py-3.5">' +
+                '<span class="flex items-center gap-2.5">' + QUORUM.avatar(t.from, "sm") +
+                    '<span class="text-[14px] font-medium">' + from.first + '</span></span>' +
+                '<span class="text-[var(--text-muted)]">' + QUORUM.icon("arrowRight", 18) + '</span>' +
+                '<span class="flex items-center gap-2.5">' + QUORUM.avatar(t.to, "sm") +
+                    '<span class="text-[14px] font-medium">' + to.first + '</span></span>' +
+                '<span class="ml-auto text-[15px] font-semibold tabular">' +
+                    QUORUM.money(t.amount) + '</span>' +
+            '</li>';
+    }).join("");
+
+    var settlePanel = document.getElementById("settle-panel");
+    var settleBtn = document.getElementById("settle-btn");
+
+    function toggleSettle(open) {
+        settlePanel.hidden = !open;
+        settleBtn.setAttribute("aria-expanded", String(open));
+        if (open) settlePanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    settleBtn.addEventListener("click", function () {
+        toggleSettle(settlePanel.hidden);
+    });
+    document.getElementById("settle-close").addEventListener("click", function () {
+        toggleSettle(false);
+        settleBtn.focus();
+    });
+
+    /* ---- RebalancePanel -------------------------------------------------- */
+    var slider = document.getElementById("rebalance-slider");
+    var steps = QUORUM.rebalance.steps;
+
+    function applyStep(i) {
+        var step = steps[i];
+        document.getElementById("slider-label").textContent = step.label;
+        document.getElementById("rebalance-note").textContent = step.note;
+        document.getElementById("preview-from").textContent = QUORUM.money(B.spread);
+        document.getElementById("preview-to").textContent = QUORUM.money(step.spread);
+        document.getElementById("preview-deltas").textContent = step.deltas.length
+            ? step.deltas.map(function (d) { return d.text; }).join(" · ")
+            : "No shift — shared costs stay split evenly";
+        slider.setAttribute("aria-valuetext",
+            step.label + ", spread " + QUORUM.money(step.spread));
+    }
+
+    slider.addEventListener("input", function () { applyStep(Number(slider.value)); });
+    document.getElementById("reset-btn").addEventListener("click", function () {
+        slider.value = "0";
+        applyStep(0);
+        slider.focus();
+    });
+
+    applyStep(Number(slider.value));
+
+    /* ---- Current / Rebalanced toggle ------------------------------------- */
+    /* Demo: the rebalanced view redistributes the shared segment so totals
+       converge toward the average. Real build recomputes from ExpenseShare. */
+    var segButtons = document.querySelectorAll("[data-view]");
+
+    function setView(view) {
+        segButtons.forEach(function (b) {
+            b.setAttribute("aria-pressed", String(b.dataset.view === view));
+        });
+
+        var tracks = document.querySelectorAll("#burden-rows .q-burden-track");
+        B.rows.forEach(function (r, i) {
+            var target = view === "rebalanced" ? B.average : r.total;
+            var adjShared = Math.max(0, target - r.travel - r.lodging);
+            var newTotal = r.travel + r.lodging + adjShared;
+            var track = tracks[i];
+            if (!track) return;
+
+            track.style.width = ((newTotal / maxTotal) * CHART_MAX_PCT) + "%";
+            var segs = track.children;
+            segs[0].style.width = ((r.travel / newTotal) * 100) + "%";
+            segs[1].style.width = ((r.lodging / newTotal) * 100) + "%";
+            segs[2].style.width = ((adjShared / newTotal) * 100) + "%";
+
+            /* Someone whose travel + lodging already exceeds the target cannot
+               be brought down to it by shifting shared costs — their shared
+               share floors at zero. Say so in text; the bar alone must never
+               be the only carrier of that. */
+            var atFloor = view === "rebalanced" && adjShared === 0;
+            var totalEl = track.parentElement.querySelector("span.tabular");
+            totalEl.textContent = QUORUM.money(newTotal);
+            totalEl.title = atFloor
+                ? "Already above the target before any shared costs"
+                : "";
+
+            var row = track.closest(".grid");
+            var note = row.querySelector("[data-floor-note]");
+            if (atFloor) {
+                if (!note) {
+                    note = document.createElement("span");
+                    note.setAttribute("data-floor-note", "");
+                    note.className = "q-caption text-[12px] block";
+                    row.querySelector(".min-w-0 .min-w-0, .min-w-0 > span.min-w-0").appendChild(note);
+                }
+                note.textContent = "travel + lodging only";
+            } else if (note) {
+                note.remove();
+            }
+        });
+    }
+
+    segButtons.forEach(function (b) {
+        b.addEventListener("click", function () { setView(b.dataset.view); });
+    });
+})();
+</script>
+</body>
+</html>

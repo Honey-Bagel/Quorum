@@ -1,0 +1,85 @@
+/**
+ * Balance — settle-up (week 6) and the burden view with rebalancing (week 7),
+ * which the user asked to build together.
+ *
+ * Ported from mockups/balance.html. This page is composition: `computeBurden`,
+ * `simplifyDebts` and `previewRebalance` are written and tested, and nothing
+ * here divides money, nets a balance or picks a weight.
+ *
+ * THE SEAM, and the one thing on this page that would be wrong in a way no
+ * type would catch: `simplifyDebts` and `computeBurden` key on whatever id the
+ * shares carry, and they must be membership ids — the same key the dashboard's
+ * `buildCostModel` uses. `toBurdenExpenses(rows, roster)` is what converts
+ * them. Handing either solver raw user ids would produce a burden list and a
+ * transfer list that both looked plausible and silently disagreed with the
+ * overview (invariant 3).
+ *
+ * Invariant 5: the layout already ran `requireMembership`, and every read here
+ * runs it again through its own data function rather than trusting the caller.
+ *
+ * The comp's header comment points `SettleUpList` at `lib/settle.ts`. That file
+ * does not exist and should not: `simplifyDebts` lives in `burden.ts` beside
+ * `computeBurden` precisely so the two cannot drift, which is what invariant 3
+ * is for. The comment predates that decision.
+ */
+
+import { getTripContext } from "@/lib/trips";
+import { listJourneys } from "@/lib/journeys";
+import { listLodging, lodgingCentsByMember, lodgingUnreported } from "@/lib/lodging";
+import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
+import { buildBalanceModel } from "@/lib/balance";
+import type { MemberCostInput } from "@/lib/burden";
+import { BalanceScreen } from "@/components/BalanceScreen";
+
+export default async function BalancePage({
+    params,
+}: {
+    params: Promise<{ tripId: string }>;
+}) {
+    const { tripId } = await params;
+
+    const [
+        { trip, members, user, membership },
+        { journeys },
+        { rows: lodgingRows },
+        { rows: expenseRows, roster },
+    ] = await Promise.all([
+        getTripContext(tripId),
+        listJourneys(tripId),
+        listLodging(tripId),
+        listExpenses(tripId),
+    ]);
+
+    const journeyByMember = new Map(journeys.map((j) => [j.membershipId, j]));
+    const lodgingCents = lodgingCentsByMember(lodgingRows);
+    const unreportedLodging = new Set(
+        lodgingUnreported(lodgingRows).map((r) => r.membershipId),
+    );
+
+    // The same inputs `buildCostModel` assembles for the overview. Built here
+    // rather than imported from it because the balance screen also hands them
+    // to the client for the rebalance preview, and `overview.ts` returns the
+    // finished card model rather than the inputs behind it.
+    const memberInputs: MemberCostInput[] = members.map((m) => ({
+        memberId: m.membershipId,
+        travelCents: journeyByMember.get(m.membershipId)?.totalCostCents ?? 0,
+        lodgingCents: lodgingCents[m.membershipId] ?? 0,
+    }));
+
+    const model = buildBalanceModel({
+        members,
+        viewerUserId: user.id,
+        viewerMembershipId: membership.id,
+        memberInputs,
+        expenses: toBurdenExpenses(expenseRows, roster),
+        incompleteNames: members
+            .filter(
+                (m) =>
+                    Boolean(journeyByMember.get(m.membershipId)?.missingCost) ||
+                    unreportedLodging.has(m.membershipId),
+            )
+            .map((m) => m.displayName.trim().split(/\s+/)[0] || m.displayName),
+    });
+
+    return <BalanceScreen tripId={trip.id} model={model} />;
+}

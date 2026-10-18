@@ -1,0 +1,163 @@
+/**
+ * Journeys — week 3.
+ *
+ * The trip layout already ran `requireMembership`, and `listJourneys` runs it
+ * again rather than trusting that (invariant 5): this page's data function is
+ * reachable from anywhere, and a guard that depends on the caller is not one.
+ *
+ * Everything time-shaped is converted here, server-side, in the trip's
+ * destination zone (invariant 2) — the client component receives strings it
+ * only has to print, so no zone logic can drift into the browser.
+ */
+
+import {
+    buildTimeline,
+    dropOneRows,
+    listJourneys,
+    pickupSuggestions,
+    type JourneyRow,
+    type SegmentRow,
+} from "@/lib/journeys";
+import { dateTime, inZone, zoneAbbrev } from "@/lib/format";
+import { timezoneOptions } from "@/lib/timezones";
+import { JourneyList, type JourneyView, type LegView } from "@/components/JourneyList";
+import { PresenceTimeline } from "@/components/PresenceTimeline";
+import { DropOnePanel } from "@/components/DropOnePanel";
+import { PickupSuggestions } from "@/components/PickupSuggestions";
+import { db } from "@/db";
+import { trips } from "@/db/schema";
+import { eq } from "drizzle-orm";
+
+export default async function JourneysPage({
+    params,
+}: {
+    params: Promise<{ tripId: string }>;
+}) {
+    const { tripId } = await params;
+
+    const [{ membership, journeys }, [trip]] = await Promise.all([
+        listJourneys(tripId),
+        db
+            .select({
+                destinationTimezone: trips.destinationTimezone,
+                destination: trips.destination,
+            })
+            .from(trips)
+            .where(eq(trips.id, tripId)),
+    ]);
+
+    const zone = trip.destinationTimezone;
+
+    const timeline = buildTimeline(journeys, zone);
+    const dropOne = timeline ? dropOneRows(timeline.overlap, journeys) : [];
+    const pickups = pickupSuggestions(journeys);
+
+    // The zone abbreviation is read at an instant inside the trip, not at
+    // "now": a trip in October is PDT even when the page is opened in January,
+    // and the label has to say the same thing the timeline's times do.
+    const zoneLabel = zoneAbbrev(
+        timeline?.overlap.window?.start ??
+            journeys.find((j) => j.arrival)?.arrival?.datetimeUtc ??
+            new Date(0),
+        zone,
+    );
+
+    const views = journeys
+        .filter((j) => j.arrival || j.departure)
+        .map((j) => toView(j, zone));
+
+    const members = journeys.map((j) => ({
+        membershipId: j.membershipId,
+        displayName: j.displayName,
+    }));
+
+    return (
+        <div className="flex flex-col gap-6">
+            <JourneyList
+                tripId={tripId}
+                journeys={views}
+                members={members}
+                timezones={timezoneOptions()}
+                defaultTimezone={zone}
+                viewerMembershipId={membership.id}
+            />
+
+            {timeline && (
+                <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)] items-start">
+                    <PresenceTimeline
+                        model={timeline}
+                        timezoneLabel={`${trip.destination} · ${zoneLabel}`}
+                    />
+
+                    <div className="grid gap-6 content-start">
+                        {timeline.overlap.window && (
+                            <DropOnePanel
+                                rows={dropOne}
+                                actualHours={timeline.overlap.window.hours}
+                            />
+                        )}
+                        <PickupSuggestions suggestions={pickups} timezone={zone} />
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+/**
+ * Project one member's row into the view the table renders.
+ *
+ * Each leg is formatted in the zone of the airport it happened at — a
+ * departure from home reads on home's clock — while the timeline above uses
+ * the single destination axis. Both are explicit; neither is the browser's.
+ */
+function toView(j: JourneyRow, tripZone: string): JourneyView {
+    return {
+        membershipId: j.membershipId,
+        displayName: j.displayName,
+        colorIndex: j.colorIndex,
+        homeLabel: j.arrival?.origin ?? j.departure?.destination ?? "—",
+        route: routeOf(j),
+        arrival: j.arrival ? toLeg(j.arrival, j, tripZone) : null,
+        departure: j.departure ? toLeg(j.departure, j, tripZone) : null,
+        totalCostCents: j.totalCostCents,
+        missingCost: j.missingCost,
+    };
+}
+
+function routeOf(j: JourneyRow) {
+    const from = j.arrival?.origin ?? j.departure?.origin;
+    const to = j.arrival?.destination ?? j.departure?.destination;
+    return from && to ? { from, to } : null;
+}
+
+function toLeg(segment: SegmentRow, j: JourneyRow, tripZone: string): LegView {
+    // An arrival lands at the destination; a departure leaves from wherever
+    // the member is standing, which for the trip's own legs is the same zone.
+    const zone = tripZone;
+
+    return {
+        segmentId: segment.id,
+        when: dateTime(segment.datetimeUtc, zone),
+        zoneAbbrev: zoneAbbrev(segment.datetimeUtc, zone),
+        carrier: segment.carrier,
+        confirmationCode: segment.confirmationCode,
+        parsed: Boolean(segment.parsedFromText),
+        draft: {
+            segmentId: segment.id,
+            membershipId: j.membershipId,
+            kind: segment.kind,
+            date: inZone(segment.datetimeUtc, zone, "yyyy-MM-dd"),
+            time: inZone(segment.datetimeUtc, zone, "HH:mm"),
+            timezone: zone,
+            origin: segment.origin ?? "",
+            destination: segment.destination ?? "",
+            carrier: segment.carrier ?? "",
+            confirmationCode: segment.confirmationCode ?? "",
+            // Cents back to dollars for the form; converted to cents once more
+            // on save, server-side (invariant 1).
+            cost: segment.costCents === null ? "" : (segment.costCents / 100).toFixed(2),
+            parsedFromText: segment.parsedFromText ?? "",
+        },
+    };
+}

@@ -1,0 +1,23 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-09-15T01:19:38.501Z",
+        "reason": "DESIGN.md names the stack verbatim: 'Inter var', -apple-system, Segoe UI, Roboto. User instructed DESIGN.md is authoritative, follow exactly, do not re-derive."
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "mockups/assets/quorum.css"
+        ],
+        "createdAt": "2026-09-15T01:19:43.714Z",
+        "reason": "q-banner-warning left rule is in approved comp screen-1 and required by PRODUCT.md: warnings must never be color-alone, so the banner carries icon + text + border. Single scoped use, not decorative."
+      }
+    ]
+  }
+}

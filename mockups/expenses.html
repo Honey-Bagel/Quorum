@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Expenses · Quorum</title>
+<meta name="description" content="Shared expenses, who they apply to, and how each one splits." />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="assets/quorum.css" />
+</head>
+
+<!--
+  PORTS TO: app/(trip)/[tripId]/expenses/page.tsx
+  Components on this page:
+    <ExpenseFilters />
+    <ExpenseTable />      selected row drives the panel
+    <ExpenseCardList />   phone stacked cards
+    <ExpenseDetailPanel /> 380px side panel; writes ExpenseShare.weight
+-->
+
+<body>
+<a href="#main" class="q-skip-link">Skip to main content</a>
+
+<div class="q-shell">
+    <div data-slot="sidebar"></div>
+
+    <div class="q-main">
+        <div data-slot="topbar"></div>
+
+        <main id="main" class="q-content">
+
+            <!-- ===== Page header ===== -->
+            <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="q-page-title">Expenses</h1>
+                    <p class="q-caption mt-1.5 tabular">$2,386 logged across 11 expenses</p>
+                </div>
+                <button type="button" class="q-btn q-btn-primary">Add expense</button>
+            </div>
+
+            <!-- ===== Filters ===== -->
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label="Filter expenses">
+                    <button type="button" class="q-pill" aria-pressed="true">
+                        All <span class="q-pill-count tabular">11</span>
+                    </button>
+                    <button type="button" class="q-pill" aria-pressed="false">Lodging</button>
+                    <button type="button" class="q-pill" aria-pressed="false">Food</button>
+                    <button type="button" class="q-pill" aria-pressed="false">Transport</button>
+                    <button type="button" class="q-pill" aria-pressed="false">Tickets</button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <label class="q-sr-only" for="paid-by">Filter by payer</label>
+                    <div class="q-pill !rounded-lg !py-0 !px-0 overflow-hidden">
+                        <select id="paid-by" class="bg-transparent py-2.5 pl-3.5 pr-9 text-[13px]
+                                                    font-medium appearance-none cursor-pointer">
+                            <option>Paid by: Anyone</option>
+                            <option>Paid by: Sam</option>
+                            <option>Paid by: Maya</option>
+                            <option>Paid by: Alex</option>
+                        </select>
+                    </div>
+
+                    <label class="q-sr-only" for="expense-sort">Sort expenses</label>
+                    <div class="q-pill !rounded-lg !py-0 !px-0 overflow-hidden">
+                        <select id="expense-sort" class="bg-transparent py-2.5 pl-3.5 pr-9 text-[13px]
+                                                         font-medium appearance-none cursor-pointer">
+                            <option>Sort: Newest</option>
+                            <option>Sort: Amount</option>
+                            <option>Sort: Category</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Table / stacked cards ===== -->
+            <section class="q-card overflow-hidden q-responsive-table" aria-labelledby="expenses-heading">
+                <h2 id="expenses-heading" class="q-sr-only">All expenses</h2>
+
+                <div class="overflow-x-auto" tabindex="0" role="group" aria-label="Table, scrollable horizontally">
+                    <table class="q-table min-w-[820px]">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="q-th">Expense</th>
+                                <th scope="col" class="q-th">Paid by</th>
+                                <th scope="col" class="q-th">Date</th>
+                                <th scope="col" class="q-th">Split</th>
+                                <th scope="col" class="q-th text-right">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expense-rows"></tbody>
+                    </table>
+                </div>
+
+                <ul id="expense-cards" class="q-stacked-card divide-y divide-[var(--border)]"></ul>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ===== ExpenseDetailPanel ===== -->
+    <aside class="q-panel" id="detail-panel" aria-labelledby="panel-title">
+        <div class="p-5 sm:p-6">
+
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 id="panel-title" class="text-[20px] font-semibold">Group dinner</h2>
+                    <p class="q-caption mt-1 tabular">Added by Sam · 26 Oct</p>
+                </div>
+                <button type="button" class="q-btn q-btn-quiet !p-2 -mt-1 -mr-1" id="close-panel">
+                    <span data-icon="close"></span><span class="q-sr-only">Close expense details</span>
+                </button>
+            </div>
+
+            <p class="q-stat-figure mt-5">$318.40</p>
+            <p class="q-caption mt-1">Total</p>
+
+            <!-- Paid by -->
+            <h3 class="q-stat-label mt-7 mb-3">Paid by</h3>
+            <div class="flex items-center gap-3">
+                <span id="payer-avatar"></span>
+                <span class="text-[14px] font-medium flex-1">Sam Ortiz</span>
+                <span class="text-[14px] font-semibold tabular">$318.40</span>
+            </div>
+
+            <!-- Split between -->
+            <h3 class="q-stat-label mt-7 mb-3">Split between</h3>
+            <ul class="space-y-2.5" id="split-list"></ul>
+
+            <!-- Excluded members: label + toggle, never color alone -->
+            <ul class="space-y-2.5 mt-3.5 pt-3.5 border-t border-[var(--border)]" id="excluded-list"></ul>
+
+            <!-- Live summary -->
+            <div class="q-system-card mt-5" role="status" aria-live="polite">
+                <span class="text-[var(--primary)]" data-icon="checkCircle"></span>
+                <p class="text-[13px] font-medium tabular" id="split-summary">
+                    4 of 6 sharing · $79.60 each
+                </p>
+            </div>
+
+            <button type="button" class="q-btn q-btn-primary w-full mt-6">Save changes</button>
+            <button type="button" class="q-btn q-btn-danger w-full mt-3">Delete expense</button>
+        </div>
+    </aside>
+</div>
+
+<div data-slot="tabbar"></div>
+
+<script src="assets/quorum.js"></script>
+<script>
+(function () {
+    "use strict";
+
+    QUORUM.mountShell("expenses", "Expenses");
+
+    document.querySelectorAll("[data-icon]").forEach(function (el) {
+        el.outerHTML = QUORUM.icon(el.dataset.icon, Number(el.dataset.size) || 20);
+    });
+
+    var SELECTED = "dinner";
+
+    function splitCell(e) {
+        var excluded = (e.excluded || []).length;
+        return '' +
+            '<span class="flex items-center gap-3">' +
+                QUORUM.avatarStack(e.split, "xs") +
+                '<span class="text-[13px] text-[var(--text-muted)] whitespace-nowrap">' +
+                    '<span class="block tabular">' + e.split.length + ' people</span>' +
+                    (excluded
+                        ? '<span class="block tabular">' + excluded + ' excluded</span>'
+                        : '') +
+                '</span>' +
+            '</span>';
+    }
+
+    /* ---- ExpenseTable ---------------------------------------------------- */
+    document.getElementById("expense-rows").innerHTML = QUORUM.expenses.map(function (e) {
+        var payer = QUORUM.byId[e.payer];
+        var isSel = e.id === SELECTED;
+
+        return '' +
+        '<tr' + (isSel
+            ? ' class="!bg-[var(--primary-tint)]" aria-selected="true"'
+            : '') + ' data-expense="' + e.id + '">' +
+            '<th scope="row" class="font-normal relative">' +
+                (isSel
+                    ? '<span class="absolute left-0 inset-y-0 w-1 bg-[var(--primary)]" aria-hidden="true"></span>'
+                    : '') +
+                '<button type="button" class="flex items-center gap-3 text-left w-full">' +
+                    '<span class="w-9 h-9 rounded-lg grid place-items-center shrink-0 ' +
+                          'bg-[var(--primary-tint)] text-[var(--primary)]">' +
+                        QUORUM.icon(e.icon, 18) + '</span>' +
+                    '<span class="min-w-0">' +
+                        '<span class="block text-[14px] font-semibold truncate">' + e.title + '</span>' +
+                        '<span class="block text-[13px] text-[var(--text-muted)]">' + e.category + '</span>' +
+                    '</span>' +
+                '</button>' +
+            '</th>' +
+            '<td>' +
+                '<span class="flex items-center gap-2.5">' + QUORUM.avatar(e.payer, "sm") +
+                    '<span class="text-[14px]">' + payer.first + '</span></span>' +
+            '</td>' +
+            '<td><span class="text-[14px] tabular">' + e.date + '</span></td>' +
+            '<td>' + splitCell(e) + '</td>' +
+            '<td class="text-right">' +
+                '<span class="text-[14px] font-semibold tabular">' +
+                    QUORUM.money(e.amount, { cents: true }) + '</span>' +
+            '</td>' +
+        '</tr>';
+    }).join("");
+
+    /* ---- ExpenseCardList (phone) ----------------------------------------- */
+    document.getElementById("expense-cards").innerHTML = QUORUM.expenses.map(function (e) {
+        var payer = QUORUM.byId[e.payer];
+        var excluded = (e.excluded || []).length;
+
+        return '' +
+        '<li class="p-4' + (e.id === SELECTED ? ' bg-[var(--primary-tint)]' : '') + '">' +
+            '<div class="flex items-start justify-between gap-3">' +
+                '<div class="flex items-center gap-3 min-w-0">' +
+                    '<span class="w-9 h-9 rounded-lg grid place-items-center shrink-0 ' +
+                          'bg-[var(--primary-tint)] text-[var(--primary)]">' +
+                        QUORUM.icon(e.icon, 18) + '</span>' +
+                    '<div class="min-w-0">' +
+                        '<p class="text-[14px] font-semibold truncate">' + e.title + '</p>' +
+                        '<p class="text-[13px] text-[var(--text-muted)] tabular">' +
+                            e.category + ' · ' + e.date + '</p>' +
+                    '</div>' +
+                '</div>' +
+                '<span class="text-[15px] font-semibold tabular shrink-0">' +
+                    QUORUM.money(e.amount, { cents: true }) + '</span>' +
+            '</div>' +
+
+            '<div class="flex items-center justify-between gap-3 mt-3">' +
+                '<span class="flex items-center gap-2 text-[13px] text-[var(--text-muted)]">' +
+                    QUORUM.avatar(e.payer, "xs") + 'Paid by ' + payer.first +
+                '</span>' +
+                '<span class="flex items-center gap-2">' +
+                    QUORUM.avatarStack(e.split, "xs") +
+                    '<span class="text-[13px] text-[var(--text-muted)] tabular">' +
+                        e.split.length + ' people' +
+                        (excluded ? ' · ' + excluded + ' excluded' : '') +
+                    '</span>' +
+                '</span>' +
+            '</div>' +
+        '</li>';
+    }).join("");
+
+    /* ---- ExpenseDetailPanel ---------------------------------------------- */
+    var expense = QUORUM.expenses.find(function (e) { return e.id === SELECTED; });
+
+    document.getElementById("payer-avatar").outerHTML = QUORUM.avatar(expense.payer, "md");
+
+    var perHead = expense.amount / expense.split.length;
+
+    document.getElementById("split-list").innerHTML = expense.split.map(function (id) {
+        var m = QUORUM.byId[id];
+        return '' +
+        '<li class="flex items-center gap-3">' +
+            QUORUM.avatar(id, "md") +
+            '<span class="text-[14px] font-medium flex-1 min-w-0 truncate">' + m.name + '</span>' +
+
+            /* Weight stepper — writes ExpenseShare.weight in the real build */
+            '<span class="flex items-center border border-[var(--border-strong)] rounded-md">' +
+                '<button type="button" class="px-2 py-1.5 text-[var(--text-muted)] hover:text-[var(--text)]" ' +
+                        'aria-label="Decrease ' + m.first + '\'s share">' +
+                    QUORUM.icon("minus", 15) + '</button>' +
+                '<span class="px-1 text-[13px] font-semibold tabular w-[34px] text-center">1.0' +
+                    '<span class="q-sr-only"> share weight for ' + m.name + '</span></span>' +
+                '<button type="button" class="px-2 py-1.5 text-[var(--text-muted)] hover:text-[var(--text)]" ' +
+                        'aria-label="Increase ' + m.first + '\'s share">' +
+                    QUORUM.icon("plus", 15) + '</button>' +
+            '</span>' +
+
+            '<span class="text-[14px] font-semibold tabular w-[58px] text-right">' +
+                QUORUM.money(perHead, { cents: true }) + '</span>' +
+        '</li>';
+    }).join("");
+
+    document.getElementById("excluded-list").innerHTML = (expense.excluded || []).map(function (id) {
+        var m = QUORUM.byId[id];
+        return '' +
+        '<li class="flex items-center gap-3 opacity-100">' +
+            QUORUM.avatar(id, "md") +
+            '<span class="text-[14px] flex-1 min-w-0 truncate text-[var(--text-muted)]">' + m.name + '</span>' +
+            '<span class="q-tag q-tag-neutral">Excluded</span>' +
+            '<button type="button" role="switch" aria-checked="false" ' +
+                    'class="w-10 h-[22px] rounded-full bg-[var(--border-strong)] relative shrink-0 ' +
+                    'transition-colors hover:bg-[#c7c1b2]">' +
+                '<span class="absolute left-[3px] top-[3px] w-4 h-4 rounded-full bg-white ' +
+                      'shadow-sm transition-transform"></span>' +
+                '<span class="q-sr-only">Include ' + m.name + ' in this expense</span>' +
+            '</button>' +
+        '</li>';
+    }).join("");
+
+    document.getElementById("split-summary").textContent =
+        expense.split.length + " of " + QUORUM.members.length + " sharing · " +
+        QUORUM.money(perHead, { cents: true }) + " each";
+
+    /* ---- Panel open/close (phone: full-screen overlay) ------------------- */
+    var panel = document.getElementById("detail-panel");
+
+    document.getElementById("close-panel").addEventListener("click", function () {
+        panel.style.display = "none";
+    });
+
+    document.querySelectorAll("[data-expense]").forEach(function (row) {
+        row.addEventListener("click", function () { panel.style.display = ""; });
+    });
+
+    /* Filter pill group */
+    var pills = document.querySelectorAll('[aria-label="Filter expenses"] .q-pill');
+    pills.forEach(function (p) {
+        p.addEventListener("click", function () {
+            pills.forEach(function (o) { o.setAttribute("aria-pressed", String(o === p)); });
+        });
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Activities · Quorum</title>
+<meta name="description" content="Things to do while everyone is here." />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="assets/quorum.css" />
+</head>
+
+<!--
+  PORTS TO: app/(trip)/[tripId]/activities/page.tsx
+  Components on this page:
+    <ActivityFilters />
+    <OverlapStrip />     slim presence timeline   (lib/overlap.ts)
+    <ActivityCard />     going / undecided cluster
+    <ProposeActivityCard /> dashed empty placeholder
+-->
+
+<body>
+<a href="#main" class="q-skip-link">Skip to main content</a>
+
+<div class="q-shell">
+    <div data-slot="sidebar"></div>
+
+    <div class="q-main">
+        <div data-slot="topbar"></div>
+
+        <main id="main" class="q-content">
+
+            <!-- ===== Page header ===== -->
+            <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="q-page-title">Activities</h1>
+                    <p class="q-caption mt-1.5">Things to do while everyone is here</p>
+                </div>
+                <button type="button" class="q-btn q-btn-primary">Propose activity</button>
+            </div>
+
+            <!-- ===== Filters ===== -->
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label="Filter activities">
+                    <button type="button" class="q-pill" aria-pressed="true">
+                        All <span class="q-pill-count tabular">4</span>
+                    </button>
+                    <button type="button" class="q-pill" aria-pressed="false">
+                        Confirmed <span class="q-pill-count tabular">2</span>
+                    </button>
+                    <button type="button" class="q-pill" aria-pressed="false">
+                        Proposed <span class="q-pill-count tabular">2</span>
+                    </button>
+                </div>
+
+                <div class="q-segmented" role="group" aria-label="View mode">
+                    <button type="button" class="q-segmented-btn" aria-pressed="true">Board</button>
+                    <button type="button" class="q-segmented-btn" aria-pressed="false">List</button>
+                </div>
+            </div>
+
+            <!-- ===== Overlap strip ===== -->
+            <section class="q-card p-5 sm:p-6 mb-6" aria-labelledby="strip-heading">
+                <h2 id="strip-heading" class="q-card-title mb-5">Everyone is here</h2>
+
+                <div class="overflow-x-auto pb-1" tabindex="0" role="group" aria-label="Presence timeline, scrollable horizontally">
+                    <div class="min-w-[620px]">
+
+                        <!-- Day headers -->
+                        <div class="grid grid-cols-3 mb-3">
+                            <span class="text-[13px] text-[var(--text-muted)] text-center tabular">Fri 25</span>
+                            <span class="text-[13px] text-[var(--text-muted)] text-center tabular">Sat 26</span>
+                            <span class="text-[13px] text-[var(--text-muted)] text-center tabular">Sun 27</span>
+                        </div>
+
+                        <!-- Band + pins -->
+                        <div class="relative h-[76px]" id="strip-body">
+                            <!-- Everyone-here band: the one pale-tint element on the strip -->
+                            <div class="q-overlap-band" style="left:16%; right:19%; border-radius:6px"></div>
+                            <div id="strip-pins"></div>
+                        </div>
+
+                        <!-- Axis -->
+                        <div class="relative h-px bg-[var(--border-strong)] mt-1"></div>
+                        <div class="grid grid-cols-6 mt-2" id="strip-axis"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== Activity board ===== -->
+            <section aria-labelledby="board-heading">
+                <h2 id="board-heading" class="q-sr-only">Proposed and confirmed activities</h2>
+
+                <ul class="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5"
+                    id="activity-board"></ul>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<div data-slot="tabbar"></div>
+
+<script src="assets/quorum.js"></script>
+<script>
+(function () {
+    "use strict";
+
+    QUORUM.mountShell("activities", "Activities");
+
+    document.querySelectorAll("[data-icon]").forEach(function (el) {
+        el.outerHTML = QUORUM.icon(el.dataset.icon, Number(el.dataset.size) || 20);
+    });
+
+    /* ---- OverlapStrip ---------------------------------------------------- */
+    /* Pin positions are fractions of the 3-day axis; a real build derives them
+       from activity.startsAt against the rendered range. */
+    var pins = [
+        { label: "Hike",    left: 7,  outside: true  },
+        { label: "Alley",   left: 27, outside: false },
+        { label: "Dinner",  left: 48, outside: false },
+        { label: "Karaoke", left: 62, outside: false }
+    ];
+
+    document.getElementById("strip-pins").innerHTML = pins.map(function (p) {
+        var warn = p.outside;
+        return '' +
+        '<div class="absolute inset-y-0 flex flex-col items-center -translate-x-1/2" style="left:' + p.left + '%">' +
+            '<span class="' + (warn
+                ? 'q-tag q-tag-warning !text-[12px] !px-2.5 !py-1'
+                : 'bg-[var(--primary)] text-white text-[12px] font-semibold px-2.5 py-1 rounded-md') +
+                ' whitespace-nowrap">' +
+                (warn ? QUORUM.icon("alert", 13) : '') + p.label +
+                (warn ? '<span class="q-sr-only">, outside the everyone-here window</span>' : '') +
+            '</span>' +
+            '<span class="w-px flex-1 ' +
+                  (warn ? 'bg-[#d9a441]' : 'bg-[var(--primary)]') + '"></span>' +
+            '<span class="w-2 h-2 rounded-full ' +
+                  (warn ? 'bg-[var(--warning)]' : 'bg-[var(--primary)]') + '"></span>' +
+        '</div>';
+    }).join("");
+
+    document.getElementById("strip-axis").innerHTML =
+        ["6am", "12pm", "12am", "12pm", "12am", "12pm"].map(function (t, i) {
+            return '<span class="text-[12px] text-[var(--text-muted)] tabular' +
+                   (i === 0 ? '' : ' text-center') + '">' + t + '</span>';
+        }).join("");
+
+    /* ---- ActivityCard ---------------------------------------------------- */
+    function metaRow(iconName, text, cls) {
+        return '' +
+        '<li class="flex items-center gap-2.5 text-[13px] ' + (cls || '') + '">' +
+            '<span class="text-[var(--text-muted)]">' + QUORUM.icon(iconName, 17) + '</span>' +
+            '<span class="' + (cls ? '' : 'tabular') + '">' + text + '</span>' +
+        '</li>';
+    }
+
+    var cards = QUORUM.activities.map(function (a) {
+        return '' +
+        '<li class="q-card p-5 flex flex-col">' +
+
+            '<div class="flex items-center gap-3">' +
+                '<span class="w-10 h-10 rounded-lg grid place-items-center shrink-0 ' +
+                      'bg-[var(--primary-tint)] text-[var(--primary)]">' +
+                    QUORUM.icon(a.icon, 20) + '</span>' +
+                '<h3 class="text-[16px] font-semibold min-w-0 truncate">' + a.title + '</h3>' +
+            '</div>' +
+
+            '<ul class="space-y-2.5 mt-4">' +
+                metaRow("clock", a.when) +
+                metaRow("mapPin", a.place, "not-tabular") +
+                metaRow("dollar", a.cost) +
+            '</ul>' +
+
+            (a.proposedBy
+                ? '<p class="q-caption mt-3">Proposed by ' + a.proposedBy + '</p>'
+                : '') +
+
+            /* Outside-window state: icon + sentence, never color alone */
+            (!a.inWindow
+                ? '<p class="q-tag q-tag-warning mt-3 !text-[12px] !px-2.5 !py-1.5 self-start">' +
+                  QUORUM.icon("alert", 14) + ' Outside everyone-here window</p>'
+                : '') +
+
+            '<div class="flex items-center gap-3 mt-5 flex-wrap">' +
+                QUORUM.avatarStack(a.going, "sm") +
+                '<span class="text-[13px] text-[var(--text-muted)] tabular">' +
+                    a.going.length + ' going' +
+                    (a.undecided
+                        ? '<span class="block">' + a.undecided + ' undecided</span>'
+                        : '') +
+                '</span>' +
+            '</div>' +
+
+            '<button type="button" class="q-btn ' +
+                (a.youreIn ? 'q-btn-secondary !text-[var(--primary)]' : 'q-btn-primary') +
+                ' w-full mt-5 mt-auto">' +
+                (a.youreIn ? QUORUM.icon("check", 18) + " You're in" : "I'm in") +
+            '</button>' +
+        '</li>';
+    }).join("");
+
+    /* Dashed empty placeholder */
+    var placeholder = '' +
+        '<li class="q-dashed grid place-items-center p-8 min-h-[240px]">' +
+            '<button type="button" class="flex flex-col items-center gap-4 text-center group">' +
+                '<span class="w-14 h-14 rounded-full grid place-items-center bg-[var(--sidebar)] ' +
+                      'text-[var(--text-muted)] group-hover:bg-[var(--primary-tint)] ' +
+                      'group-hover:text-[var(--primary)] transition-colors">' +
+                    QUORUM.icon("plus", 26) + '</span>' +
+                '<span class="text-[14px] text-[var(--text-muted)] group-hover:text-[var(--text)] ' +
+                      'transition-colors">Propose an activity</span>' +
+            '</button>' +
+        '</li>';
+
+    document.getElementById("activity-board").innerHTML = cards + placeholder;
+
+    /* Filter pill group */
+    var pills = document.querySelectorAll('[aria-label="Filter activities"] .q-pill');
+    pills.forEach(function (p) {
+        p.addEventListener("click", function () {
+            pills.forEach(function (o) { o.setAttribute("aria-pressed", String(o === p)); });
+        });
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,681 @@
+"use client";
+
+/**
+ * The journeys table, its phone card equivalent, and the dialogs they open.
+ *
+ * Ported from mockups/journeys.html: the same columns, the same hover row
+ * actions, the same stacked cards below the table's breakpoint.
+ *
+ * Invariant 6: "missing cost" is never just an amber cell — it carries an icon,
+ * the words "Missing cost", and an explicit "Add cost" action.
+ *
+ * All times render in the trip's destination zone, passed in explicitly
+ * (invariant 2), so the table and the timeline above it agree.
+ */
+
+import { useActionState, useEffect, useMemo, useState } from "react";
+import {
+    ArrowRight,
+    CircleAlert,
+    Clipboard,
+    Pencil,
+    Plane,
+    Trash2,
+    TriangleAlert,
+} from "lucide-react";
+import { Avatar } from "@/components/Avatar";
+import {
+    SegmentDialog,
+    emptyDraft,
+    type MemberOption,
+    type SegmentDraft,
+} from "@/components/SegmentDialog";
+import { deleteSegment, type DeleteSegmentState } from "@/app/trips/[tripId]/journeys/actions";
+import { money } from "@/lib/format";
+
+/** Shape the server page hands down; times pre-formatted in the trip zone. */
+export interface JourneyView {
+    membershipId: string;
+    displayName: string;
+    colorIndex: number;
+    homeLabel: string;
+    route: { from: string; to: string } | null;
+    arrival: LegView | null;
+    departure: LegView | null;
+    totalCostCents: number | null;
+    missingCost: boolean;
+}
+
+export interface LegView {
+    segmentId: string;
+    /** "Sat 24 Oct, 11:40pm" */
+    when: string;
+    /** "PDT" */
+    zoneAbbrev: string;
+    /** Form values, so editing opens pre-filled without a second query. */
+    draft: SegmentDraft;
+    carrier: string | null;
+    confirmationCode: string | null;
+    parsed: boolean;
+}
+
+type Filter = "all" | "arriving" | "departing" | "missing";
+
+interface ShrinkInfo {
+    beforeHours: number;
+    afterHours: number;
+    deltaHours: number;
+}
+
+export function JourneyList({
+    tripId,
+    journeys,
+    members,
+    timezones,
+    defaultTimezone,
+    viewerMembershipId,
+}: {
+    tripId: string;
+    journeys: JourneyView[];
+    members: MemberOption[];
+    timezones: { value: string; label: string }[];
+    defaultTimezone: string;
+    viewerMembershipId: string;
+}) {
+    const [filter, setFilter] = useState<Filter>("all");
+
+    // Set by the last successful save; cleared when another dialog opens, so
+    // the banner always refers to the change the reader just made.
+    const [shrink, setShrink] = useState<ShrinkInfo | null>(null);
+
+    // `key` bumps on every open so the dialog remounts with the new draft as
+    // its initial state — the alternative, syncing props into state inside an
+    // effect, is the cascading-render pattern the React lint rules reject.
+    const [dialog, setDialog] = useState<{
+        open: boolean;
+        mode: "manual" | "paste";
+        draft: SegmentDraft;
+        key: number;
+    }>(() => ({
+        open: false,
+        mode: "manual",
+        draft: emptyDraft(viewerMembershipId, defaultTimezone),
+        key: 0,
+    }));
+
+    const counts = useMemo(
+        () => ({
+            all: journeys.filter((j) => j.arrival || j.departure).length,
+            arriving: journeys.filter((j) => j.arrival).length,
+            departing: journeys.filter((j) => j.departure).length,
+            missing: journeys.filter((j) => j.missingCost).length,
+        }),
+        [journeys],
+    );
+
+    const visible = useMemo(() => {
+        switch (filter) {
+            case "arriving":
+                return journeys.filter((j) => j.arrival);
+            case "departing":
+                return journeys.filter((j) => j.departure);
+            case "missing":
+                return journeys.filter((j) => j.missingCost);
+            default:
+                return journeys.filter((j) => j.arrival || j.departure);
+        }
+    }, [journeys, filter]);
+
+    function openAdd(mode: "manual" | "paste") {
+        setShrink(null);
+        setDialog((d) => ({
+            open: true,
+            mode,
+            draft: emptyDraft(viewerMembershipId, defaultTimezone),
+            key: d.key + 1,
+        }));
+    }
+
+    function openEdit(leg: LegView) {
+        setShrink(null);
+        setDialog((d) => ({
+            open: true,
+            mode: "manual",
+            draft: leg.draft,
+            key: d.key + 1,
+        }));
+    }
+
+    return (
+        <>
+            <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div>
+                    <h1 className="q-page-title">Journeys</h1>
+                    <p className="q-caption mt-1.5">Every arrival and departure, in local time</p>
+                </div>
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        className="q-btn q-btn-secondary"
+                        onClick={() => openAdd("paste")}
+                    >
+                        <Clipboard size={20} strokeWidth={1.75} aria-hidden="true" /> Paste
+                        confirmation
+                    </button>
+                    <button
+                        type="button"
+                        className="q-btn q-btn-primary"
+                        onClick={() => openAdd("manual")}
+                    >
+                        Add journey
+                    </button>
+                </div>
+            </div>
+
+            {shrink && <ShrinkBanner shrink={shrink} />}
+
+            {counts.all === 0 ? (
+                <EmptyState onAdd={() => openAdd("manual")} onPaste={() => openAdd("paste")} />
+            ) : (
+                <>
+                    <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
+                        <div
+                            className="flex flex-wrap items-center gap-2.5"
+                            role="group"
+                            aria-label="Filter journeys"
+                        >
+                            <FilterPill
+                                active={filter === "all"}
+                                onClick={() => setFilter("all")}
+                                count={counts.all}
+                            >
+                                All
+                            </FilterPill>
+                            <FilterPill
+                                active={filter === "arriving"}
+                                onClick={() => setFilter("arriving")}
+                                count={counts.arriving}
+                            >
+                                Arriving
+                            </FilterPill>
+                            <FilterPill
+                                active={filter === "departing"}
+                                onClick={() => setFilter("departing")}
+                                count={counts.departing}
+                            >
+                                Departing
+                            </FilterPill>
+                            {counts.missing > 0 && (
+                                <FilterPill
+                                    active={filter === "missing"}
+                                    onClick={() => setFilter("missing")}
+                                    count={counts.missing}
+                                    icon={
+                                        <CircleAlert
+                                            size={15}
+                                            strokeWidth={1.75}
+                                            className="text-[var(--warning)]"
+                                            aria-hidden="true"
+                                        />
+                                    }
+                                >
+                                    Missing cost
+                                </FilterPill>
+                            )}
+                        </div>
+                    </div>
+
+                    <section
+                        className="q-card overflow-hidden q-responsive-table"
+                        aria-labelledby="journeys-heading"
+                    >
+                        <h2 id="journeys-heading" className="q-sr-only">
+                            All journeys
+                        </h2>
+
+                        <div
+                            className="overflow-x-auto"
+                            tabIndex={0}
+                            role="group"
+                            aria-label="Table, scrollable horizontally"
+                        >
+                            <table className="q-table min-w-[900px]">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" className="q-th">
+                                            Member
+                                        </th>
+                                        <th scope="col" className="q-th">
+                                            Route
+                                        </th>
+                                        <th scope="col" className="q-th">
+                                            Arrives
+                                        </th>
+                                        <th scope="col" className="q-th">
+                                            Departs
+                                        </th>
+                                        <th scope="col" className="q-th">
+                                            Carrier
+                                        </th>
+                                        <th scope="col" className="q-th text-right">
+                                            Cost
+                                        </th>
+                                        <th scope="col">
+                                            <span className="q-sr-only">Row actions</span>
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {visible.map((j) => (
+                                        <JourneyRowView
+                                            key={j.membershipId}
+                                            tripId={tripId}
+                                            journey={j}
+                                            onEdit={openEdit}
+                                            onAddCost={openEdit}
+                                        />
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <ul className="q-stacked-card divide-y divide-[var(--border)]">
+                            {visible.map((j) => (
+                                <JourneyCard
+                                    key={j.membershipId}
+                                    tripId={tripId}
+                                    journey={j}
+                                    onEdit={openEdit}
+                                />
+                            ))}
+                        </ul>
+
+                        <div
+                            className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5
+                                       border-t border-[var(--border)]"
+                        >
+                            <p className="q-caption tabular">
+                                {visible.length} journey{visible.length === 1 ? "" : "s"}
+                                {counts.missing > 0 && ` · ${counts.missing} missing travel cost`}
+                            </p>
+                        </div>
+                    </section>
+                </>
+            )}
+
+            <SegmentDialog
+                key={dialog.key}
+                tripId={tripId}
+                open={dialog.open}
+                mode={dialog.mode}
+                draft={dialog.draft}
+                members={members}
+                timezones={timezones}
+                onClose={() => setDialog((d) => ({ ...d, open: false }))}
+                onSaved={(info) => setShrink(info ?? null)}
+            />
+        </>
+    );
+}
+
+/* --- Shrink warning ------------------------------------------------------ */
+
+/**
+ * Surfaced when the last saved segment cut the full-group window.
+ *
+ * Invariant 6: the amber band is backed by an icon and a sentence stating both
+ * numbers, so the warning survives being read in greyscale or by a screen
+ * reader.
+ */
+function ShrinkBanner({
+    shrink,
+}: {
+    shrink: ShrinkInfo;
+}) {
+    return (
+        <div className="q-banner-warning mb-5" role="status">
+            <TriangleAlert
+                size={20}
+                strokeWidth={1.75}
+                className="text-[var(--warning)] shrink-0 mt-0.5"
+                aria-hidden="true"
+            />
+            <div className="min-w-0">
+                <p className="text-[14px] font-semibold">
+                    That change cuts the full-group window from{" "}
+                    <span className="tabular">{shrink.beforeHours}h</span> to{" "}
+                    <span className="tabular">{shrink.afterHours}h</span>
+                </p>
+                <p className="q-caption mt-1 tabular">
+                    {Math.abs(shrink.deltaHours)}h less time with everyone together.
+                </p>
+            </div>
+        </div>
+    );
+}
+
+/* --- Rows ---------------------------------------------------------------- */
+
+function JourneyRowView({
+    tripId,
+    journey: j,
+    onEdit,
+    onAddCost,
+}: {
+    tripId: string;
+    journey: JourneyView;
+    onEdit: (leg: LegView) => void;
+    onAddCost: (leg: LegView) => void;
+}) {
+    const primary = j.arrival ?? j.departure!;
+
+    return (
+        <tr>
+            <th scope="row" className="font-normal">
+                <span className="flex items-center gap-3">
+                    <Avatar name={j.displayName} colorIndex={j.colorIndex} size="lg" decorative />
+                    <span className="min-w-0">
+                        <span className="flex items-center gap-1.5">
+                            <span className="text-[14px] font-semibold truncate">
+                                {j.displayName}
+                            </span>
+                            {j.missingCost && (
+                                <span className="text-[var(--warning)]">
+                                    <CircleAlert size={15} strokeWidth={1.75} aria-hidden="true" />
+                                    <span className="q-sr-only">Missing travel cost</span>
+                                </span>
+                            )}
+                        </span>
+                        <span className="block text-[13px] text-[var(--text-muted)]">
+                            {j.homeLabel}
+                        </span>
+                    </span>
+                </span>
+            </th>
+
+            <td>
+                {j.route ? (
+                    <span className="inline-flex items-center gap-2 text-[14px] font-medium tabular">
+                        {j.route.from}
+                        <span className="text-[var(--text-muted)]">
+                            <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                        </span>
+                        {j.route.to}
+                    </span>
+                ) : (
+                    <span className="text-[13px] text-[var(--text-muted)]">—</span>
+                )}
+            </td>
+
+            <td>
+                <TimeCell leg={j.arrival} />
+            </td>
+            <td>
+                <TimeCell leg={j.departure} />
+            </td>
+
+            <td>
+                <span className="flex items-center gap-2">
+                    <span className="text-[14px]">{primary.carrier ?? "—"}</span>
+                    {primary.parsed && <span className="q-tag q-tag-parsed">Parsed</span>}
+                </span>
+                {primary.confirmationCode && (
+                    <span className="block text-[13px] text-[var(--text-muted)] tabular">
+                        {primary.confirmationCode}
+                    </span>
+                )}
+            </td>
+
+            <td className="text-right">
+                {j.totalCostCents === null ? (
+                    <button
+                        type="button"
+                        onClick={() => onAddCost(primary)}
+                        className="q-btn q-btn-secondary !py-1.5 !px-3 !text-[13px]
+                                   !bg-[var(--primary-tint)] !border-[#cbdcc5] !text-[var(--primary)]"
+                    >
+                        Add cost
+                    </button>
+                ) : (
+                    <span className="text-[14px] font-medium tabular">
+                        {money(j.totalCostCents)}
+                    </span>
+                )}
+            </td>
+
+            <td>
+                <span className="q-row-actions flex items-center gap-1 justify-end">
+                    <button
+                        type="button"
+                        className="q-btn q-btn-quiet !p-1.5"
+                        aria-label={`Edit ${j.displayName}'s journey`}
+                        onClick={() => onEdit(primary)}
+                    >
+                        <Pencil size={18} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                    <DeleteButton
+                        tripId={tripId}
+                        segmentId={primary.segmentId}
+                        label={`Delete ${j.displayName}'s journey`}
+                    />
+                </span>
+            </td>
+        </tr>
+    );
+}
+
+function TimeCell({ leg }: { leg: LegView | null }) {
+    if (!leg) {
+        return <span className="text-[13px] text-[var(--text-muted)]">Not entered</span>;
+    }
+
+    return (
+        <>
+            <span className="block text-[14px] tabular">{leg.when}</span>
+            <span className="block text-[13px] text-[var(--text-muted)] tabular">
+                {leg.zoneAbbrev}
+            </span>
+        </>
+    );
+}
+
+function JourneyCard({
+    tripId,
+    journey: j,
+    onEdit,
+}: {
+    tripId: string;
+    journey: JourneyView;
+    onEdit: (leg: LegView) => void;
+}) {
+    const primary = j.arrival ?? j.departure!;
+
+    return (
+        <li className="p-4">
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                    <Avatar name={j.displayName} colorIndex={j.colorIndex} size="lg" decorative />
+                    <div className="min-w-0">
+                        <p className="text-[14px] font-semibold truncate">{j.displayName}</p>
+                        <p className="text-[13px] text-[var(--text-muted)]">{j.homeLabel}</p>
+                    </div>
+                </div>
+                <div className="text-right shrink-0">
+                    {j.totalCostCents === null ? (
+                        <span className="q-tag q-tag-warning">
+                            <CircleAlert size={13} strokeWidth={1.75} aria-hidden="true" /> Missing
+                            cost
+                        </span>
+                    ) : (
+                        <span className="text-[15px] font-semibold tabular">
+                            {money(j.totalCostCents)}
+                        </span>
+                    )}
+                </div>
+            </div>
+
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 mt-3.5 text-[13px]">
+                <div>
+                    <dt className="q-th mb-0.5">Route</dt>
+                    <dd className="tabular font-medium">
+                        {j.route ? `${j.route.from} → ${j.route.to}` : "—"}
+                    </dd>
+                </div>
+                <div>
+                    <dt className="q-th mb-0.5">Carrier</dt>
+                    <dd>
+                        {primary.carrier ?? "—"}{" "}
+                        {primary.confirmationCode && (
+                            <span className="text-[var(--text-muted)] tabular">
+                                {primary.confirmationCode}
+                            </span>
+                        )}
+                    </dd>
+                </div>
+                <div>
+                    <dt className="q-th mb-0.5">Arrives</dt>
+                    <dd className="tabular">
+                        {j.arrival ? `${j.arrival.when} ${j.arrival.zoneAbbrev}` : "Not entered"}
+                    </dd>
+                </div>
+                <div>
+                    <dt className="q-th mb-0.5">Departs</dt>
+                    <dd className="tabular">
+                        {j.departure
+                            ? `${j.departure.when} ${j.departure.zoneAbbrev}`
+                            : "Not entered"}
+                    </dd>
+                </div>
+            </dl>
+
+            <div className="flex items-center gap-2 mt-3.5">
+                <button
+                    type="button"
+                    onClick={() => onEdit(primary)}
+                    className={`q-btn q-btn-secondary flex-1 !text-[13px] ${
+                        j.totalCostCents === null
+                            ? "!bg-[var(--primary-tint)] !border-[#cbdcc5] !text-[var(--primary)]"
+                            : ""
+                    }`}
+                >
+                    {j.totalCostCents === null ? "Add cost" : "Edit"}
+                </button>
+                <DeleteButton
+                    tripId={tripId}
+                    segmentId={primary.segmentId}
+                    label={`Delete ${j.displayName}'s journey`}
+                />
+            </div>
+        </li>
+    );
+}
+
+/* --- Delete -------------------------------------------------------------- */
+
+const EMPTY_DELETE: DeleteSegmentState = {};
+
+function DeleteButton({
+    tripId,
+    segmentId,
+    label,
+}: {
+    tripId: string;
+    segmentId: string;
+    label: string;
+}) {
+    const action = deleteSegment.bind(null, tripId);
+    const [state, formAction, pending] = useActionState(action, EMPTY_DELETE);
+    const [confirming, setConfirming] = useState(false);
+
+    // Deleting is destructive and the row vanishes behind it, so the button
+    // asks once rather than relying on an undo that does not exist yet.
+    useEffect(() => {
+        if (!confirming) return;
+        const timer = setTimeout(() => setConfirming(false), 4000);
+        return () => clearTimeout(timer);
+    }, [confirming]);
+
+    if (!confirming) {
+        return (
+            <button
+                type="button"
+                className="q-btn q-btn-quiet !p-1.5"
+                aria-label={label}
+                onClick={() => setConfirming(true)}
+            >
+                <Trash2 size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
+        );
+    }
+
+    return (
+        <form action={formAction} className="inline-flex items-center gap-1.5">
+            <input type="hidden" name="segmentId" value={segmentId} />
+            <button
+                type="submit"
+                className="q-btn q-btn-secondary !py-1.5 !px-2.5 !text-[13px]"
+                disabled={pending}
+            >
+                {pending ? "Deleting…" : "Confirm"}
+            </button>
+            <button
+                type="button"
+                className="q-btn q-btn-quiet !py-1.5 !px-2 !text-[13px]"
+                onClick={() => setConfirming(false)}
+            >
+                Cancel
+            </button>
+            {state.error && <span className="q-sr-only">{state.error}</span>}
+        </form>
+    );
+}
+
+/* --- Bits ---------------------------------------------------------------- */
+
+function FilterPill({
+    active,
+    onClick,
+    count,
+    icon,
+    children,
+}: {
+    active: boolean;
+    onClick: () => void;
+    count?: number;
+    icon?: React.ReactNode;
+    children: React.ReactNode;
+}) {
+    return (
+        <button type="button" className="q-pill" aria-pressed={active} onClick={onClick}>
+            {icon}
+            {children}
+            {typeof count === "number" && <span className="q-pill-count tabular">{count}</span>}
+        </button>
+    );
+}
+
+function EmptyState({ onAdd, onPaste }: { onAdd: () => void; onPaste: () => void }) {
+    return (
+        <div className="q-dashed p-8 text-center">
+            <Plane
+                size={28}
+                strokeWidth={1.5}
+                className="mx-auto text-[var(--text-muted)]"
+                aria-hidden="true"
+            />
+            <p className="font-semibold mt-3">No journeys yet</p>
+            <p className="q-caption mt-1.5 mx-auto max-w-[46ch]">
+                Add an arrival and a departure for each person. Once two people have both, the
+                timeline shows how long everyone is actually together.
+            </p>
+            <div className="flex items-center justify-center gap-3 mt-4">
+                <button type="button" className="q-btn q-btn-secondary" onClick={onPaste}>
+                    Paste confirmation
+                </button>
+                <button type="button" className="q-btn q-btn-primary" onClick={onAdd}>
+                    Add journey
+                </button>
+            </div>
+        </div>
+    );
+}

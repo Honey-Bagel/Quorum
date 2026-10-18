@@ -1,0 +1,87 @@
+/**
+ * The Balance screen's stat row — mockups/balance.html.
+ *
+ * Three cards: what the trip cost altogether, how far apart the highest and
+ * lowest burdens are, and how many transfers clear it. The middle one is the
+ * product's thesis as a single number — a spread of $0 would mean the trip
+ * cost everyone the same, and it never does.
+ *
+ * A server component: nothing here is interactive, and keeping it out of the
+ * client bundle keeps the interactive shell small. It is rendered by
+ * `BalanceScreen`, which is a client component, so this runs as a server
+ * component only in the sense that it holds no state and imports no hooks —
+ * React will render it within the client tree. Its inputs are plain numbers
+ * already computed by the solvers.
+ *
+ * Invariant 1: cents in, `money()` out. Nothing is divided here.
+ */
+
+import { CircleAlert } from "lucide-react";
+import { money } from "@/lib/format";
+import type { BalanceModel } from "@/lib/balance";
+
+export function BalanceStats({ model }: { model: BalanceModel }) {
+    const { settle } = model;
+
+    return (
+        <section
+            aria-label="Trip cost summary"
+            className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6"
+        >
+            <div className="q-card p-5">
+                <p className="q-stat-label">Total trip</p>
+                <p className="q-stat-figure mt-2.5 tabular">{money(model.totalCents)}</p>
+                <p className="q-caption mt-1.5">
+                    {model.hasSharedExpenses ? "travel + lodging + shared" : "travel + lodging"}
+                </p>
+            </div>
+
+            <div className="q-card p-5">
+                <p className="q-stat-label">Spread</p>
+                <p className="q-stat-figure mt-2.5 tabular">{money(model.spreadCents)}</p>
+                <p className="q-caption mt-1.5">
+                    {model.chart.highest && model.chart.lowest && model.spreadCents > 0
+                        ? `${model.chart.highest.firstName} carries the most, ${model.chart.lowest.firstName} the least`
+                        : "between highest and lowest"}
+                </p>
+            </div>
+
+            <div className="q-card p-5">
+                <p className="q-stat-label">Transfers needed</p>
+                <p className="q-stat-figure mt-2.5 tabular">{settle.transfers.length}</p>
+                <p className="q-caption mt-1.5">
+                    {settle.naiveCount > settle.transfers.length
+                        ? `simplified from ${settle.naiveCount}`
+                        : settle.allSquare
+                          ? "everyone is square"
+                          : "nothing to settle yet"}
+                </p>
+            </div>
+
+            {/* Invariant 6: an incomplete figure says so in words and carries an
+                icon, so "this number is provisional" is never a colour. */}
+            {model.incompleteNames.length > 0 && (
+                <p className="q-caption sm:col-span-2 lg:col-span-3 flex items-start gap-1.5">
+                    <CircleAlert
+                        size={15}
+                        strokeWidth={1.75}
+                        className="text-[var(--warning)] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                    />
+                    <span>
+                        These totals are still partial — {joinNames(model.incompleteNames)}{" "}
+                        {model.incompleteNames.length === 1 ? "has" : "have"} costs nobody has
+                        entered yet.
+                    </span>
+                </p>
+            )}
+        </section>
+    );
+}
+
+/** ["Ana"] -> "Ana"; ["Ana","Bo"] -> "Ana and Bo"; more -> "Ana, Bo and Cy". */
+function joinNames(names: string[]) {
+    if (names.length <= 1) return names[0] ?? "";
+    if (names.length === 2) return `${names[0]} and ${names[1]}`;
+    return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}

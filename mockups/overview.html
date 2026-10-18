@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Overview · Quorum</title>
+<meta name="description" content="Trip dashboard: overlap window, quorum, cost spread, decision deadline." />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="assets/quorum.css" />
+</head>
+
+<!--
+  PORTS TO: app/(trip)/[tripId]/page.tsx
+  Components on this page:
+    <ShrinkWarningBanner />  overlap solver output    (lib/overlap.ts)
+    <TripStats />            four stat cards
+    <PresenceTimeline />     signature component      (lib/overlap.ts)
+    <CostPerPersonCard />    compact burden list      (lib/burden.ts)
+    <UpcomingActivities />
+-->
+
+<body>
+<a href="#main" class="q-skip-link">Skip to main content</a>
+
+<div class="q-shell">
+    <div data-slot="sidebar"></div>
+
+    <div class="q-main">
+        <div data-slot="topbar"></div>
+
+        <main id="main" class="q-content">
+
+            <!-- ===== Page header ===== -->
+            <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="q-page-title">Overview</h1>
+                    <p class="q-caption mt-1.5 tabular">
+                        24–27 Oct · 6 members · organized by Sam
+                    </p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <a href="balance.html" class="q-btn q-btn-secondary">Settle up</a>
+                    <a href="journeys.html" class="q-btn q-btn-primary">Add journey</a>
+                </div>
+            </div>
+
+            <!-- ===== Shrink warning =====
+                 Icon + text + figures. Never color alone. -->
+            <div class="q-banner-warning mb-6" role="status" id="shrink-banner">
+                <span class="text-[var(--warning)] mt-0.5 shrink-0" data-icon="alert" data-size="22"></span>
+
+                <div class="flex-1 min-w-[min(100%,260px)]">
+                    <p class="text-[14px] font-semibold text-[var(--text)] tabular">
+                        Maya's new return flight cuts the full-group window from 41h to 19h
+                    </p>
+                    <p class="q-caption mt-1">Changed 2 hours ago by Maya</p>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                    <a href="journeys.html" class="q-btn q-btn-secondary text-[13px] py-2 px-3.5">See timeline</a>
+                    <button type="button" class="q-btn q-btn-quiet text-[13px] py-2 px-3.5" id="dismiss-warning">
+                        Dismiss
+                    </button>
+                </div>
+            </div>
+
+            <!-- ===== Stat cards ===== -->
+            <section aria-label="Trip status" class="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 mb-6">
+
+                <div class="q-card p-5">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="q-stat-label">Everyone here</p>
+                        <span class="text-[var(--text-muted)]" data-icon="users" data-size="22"></span>
+                    </div>
+                    <p class="q-stat-figure mt-2.5">41h</p>
+                    <p class="q-caption mt-1.5 tabular">Fri 2:00pm — Sun 11:00am</p>
+                </div>
+
+                <div class="q-card p-5">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="q-stat-label">Quorum</p>
+                        <span class="text-[var(--text-muted)]" data-icon="userCheck" data-size="22"></span>
+                    </div>
+                    <p class="q-stat-figure mt-2.5">5 <span class="font-normal text-[var(--text-muted)]">of</span> 4</p>
+                    <!-- Threshold state carries a count and text, not just color -->
+                    <p class="q-caption mt-1.5 flex items-center gap-1.5 text-[var(--success)] font-medium">
+                        <span data-icon="check" data-size="15"></span> threshold met
+                    </p>
+                </div>
+
+                <div class="q-card p-5">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="q-stat-label">Cost spread</p>
+                        <span class="text-[var(--text-muted)]" data-icon="tag" data-size="22"></span>
+                    </div>
+                    <p class="q-stat-figure mt-2.5">$422</p>
+                    <p class="q-caption mt-1.5">Maya highest, Noah lowest</p>
+                </div>
+
+                <div class="q-card p-5">
+                    <div class="flex items-start justify-between gap-3">
+                        <p class="q-stat-label">Decide by</p>
+                        <span class="text-[var(--text-muted)]" data-icon="calendarCheck" data-size="22"></span>
+                    </div>
+                    <p class="q-stat-figure mt-2.5">12 Sep</p>
+                    <p class="q-caption mt-1.5 tabular">9 days left</p>
+                </div>
+            </section>
+
+            <!-- ===== Timeline + right column ===== -->
+            <div class="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)] items-start">
+
+                <!-- Presence timeline -->
+                <section class="q-card p-5 sm:p-6 min-w-0" aria-labelledby="timeline-heading">
+
+                    <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
+                        <h2 id="timeline-heading" class="q-card-title">Who's here when</h2>
+                        <div class="flex items-center gap-4">
+                            <a href="journeys.html"
+                               class="text-[13px] font-medium text-[var(--primary)] hover:underline">View all</a>
+                            <div class="q-segmented" role="group" aria-label="Timeline scale">
+                                <button type="button" class="q-segmented-btn" aria-pressed="true">Days</button>
+                                <button type="button" class="q-segmented-btn" aria-pressed="false">Hours</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- The timeline keeps horizontal scroll with the member column
+                         pinned; it is never truncated. -->
+                    <div class="overflow-x-auto pb-1" tabindex="0" role="group" aria-label="Presence timeline, scrollable horizontally">
+                        <div class="min-w-[540px] pr-1">
+
+                            <!-- Window chip: the duration is text, not a color cue -->
+                            <div class="relative h-9">
+                                <span id="window-chip"
+                                      class="absolute top-0 -translate-x-1/2 whitespace-nowrap
+                                             bg-[var(--primary)] text-white text-[13px] font-semibold
+                                             px-3 py-1.5 rounded-md tabular">
+                                    Everyone here · 41h
+                                </span>
+                            </div>
+
+                            <!-- Day headers -->
+                            <div class="grid grid-cols-[84px_1fr] items-end">
+                                <span></span>
+                                <div class="grid grid-cols-4" id="day-headers"></div>
+                            </div>
+
+                            <!-- Rows -->
+                            <div class="relative mt-2" id="timeline-body">
+                                <!-- band + day rules + member rows injected -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="q-caption mt-5 tabular">
+                        Maya arrives last, Thu 11:40pm · Noah leaves first, Sun 11:00am
+                    </p>
+                </section>
+
+                <!-- Right column -->
+                <div class="grid gap-6 content-start">
+
+                    <!-- Cost per person -->
+                    <section class="q-card p-5 sm:p-6" aria-labelledby="cost-heading">
+                        <div class="flex items-center justify-between gap-4 mb-4">
+                            <h2 id="cost-heading" class="q-card-title">Cost per person</h2>
+                            <a href="balance.html"
+                               class="text-[13px] font-medium text-[var(--primary)] hover:underline">Rebalance</a>
+                        </div>
+
+                        <ul id="cost-list" class="space-y-1"></ul>
+
+                        <div class="flex items-center justify-between gap-4 mt-4 pt-4
+                                    border-t border-[var(--border)]">
+                            <span class="text-[14px] font-medium">Spread</span>
+                            <span class="text-[15px] font-semibold tabular">$422</span>
+                        </div>
+                    </section>
+
+                    <!-- Upcoming -->
+                    <section class="q-card p-5 sm:p-6" aria-labelledby="upcoming-heading">
+                        <h2 id="upcoming-heading" class="q-card-title mb-4">Upcoming</h2>
+                        <ul id="upcoming-list" class="space-y-1"></ul>
+                    </section>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<div data-slot="tabbar"></div>
+
+<script src="assets/quorum.js"></script>
+<script>
+(function () {
+    "use strict";
+
+    QUORUM.mountShell("overview", "Overview");
+
+    document.querySelectorAll("[data-icon]").forEach(function (el) {
+        el.outerHTML = QUORUM.icon(el.dataset.icon, Number(el.dataset.size) || 20);
+    });
+
+    var O = QUORUM.overlap;
+
+    /* ---- Day headers ----------------------------------------------------- */
+    document.getElementById("day-headers").innerHTML = O.days.map(function (d) {
+        return '<span class="text-[13px] text-[var(--text-muted)] text-center pb-2 tabular">' +
+               d + '</span>';
+    }).join("");
+
+    /* ---- PresenceTimeline ------------------------------------------------ */
+    /* FIX APPLIED (per build note): member bars render solid var(--primary);
+       the pale var(--primary-tint) is reserved for the overlap band alone, so
+       the band reads as the computed object it is. */
+
+    var body = document.getElementById("timeline-body");
+    var NAME_COL = "84px";
+
+    /* Overlap band, drawn behind the bars and spanning the full row stack. */
+    var band =
+        '<div class="absolute inset-y-0" style="left:' + NAME_COL + '; right:0">' +
+            '<div class="q-overlap-band" style="left:' + O.bandStartPct + '%; ' +
+                 'width:' + (O.bandEndPct - O.bandStartPct) + '%"></div>' +
+        '</div>';
+
+    /* Day boundary rules at 25% intervals. */
+    var rules = '<div class="absolute inset-y-0" style="left:' + NAME_COL + '; right:0">' +
+        [25, 50, 75].map(function (p) {
+            return '<div class="q-day-rule" style="left:' + p + '%"></div>';
+        }).join("") + '</div>';
+
+    var rows = QUORUM.members.map(function (m) {
+        var range = O.present[m.id];
+        return '' +
+            '<div class="grid grid-cols-[84px_1fr] items-center h-[46px] relative">' +
+                '<div class="flex items-center gap-2.5 min-w-0 pr-2 bg-[var(--surface)] z-10">' +
+                    QUORUM.avatar(m.id, "sm") +
+                    '<span class="text-[13px] font-medium truncate">' + m.first + '</span>' +
+                '</div>' +
+                '<div class="relative h-full">' +
+                    '<div class="q-timeline-bar" style="left:' + range[0] + '%; ' +
+                         'width:' + (range[1] - range[0]) + '%"' +
+                         ' role="img" aria-label="' + m.name + ' is present from ' +
+                         'arrival to departure"></div>' +
+                '</div>' +
+            '</div>';
+    }).join("");
+
+    body.innerHTML = band + rules + rows;
+
+    /* Position the window chip over the centre of the band. */
+    var chip = document.getElementById("window-chip");
+    var bandMidPct = (O.bandStartPct + O.bandEndPct) / 2;
+    chip.style.left = "calc(" + NAME_COL + " + (100% - " + NAME_COL + ") * " +
+                      (bandMidPct / 100) + ")";
+    chip.textContent = O.windowLabel;
+
+    /* ---- CostPerPersonCard ----------------------------------------------- */
+    var maxTotal = Math.max.apply(null, QUORUM.burden.rows.map(function (r) { return r.total; }));
+
+    document.getElementById("cost-list").innerHTML = QUORUM.burden.rows.map(function (r) {
+        var m = QUORUM.byId[r.id];
+        return '' +
+            '<li class="grid grid-cols-[auto_58px_1fr_auto] items-center gap-3 py-1.5">' +
+                QUORUM.avatar(r.id, "sm") +
+                '<span class="text-[14px] truncate">' + m.first + '</span>' +
+                '<span class="h-2 rounded-full bg-[var(--burden-shared)]" ' +
+                      'style="width:' + ((r.total / maxTotal) * 100) + '%" aria-hidden="true"></span>' +
+                '<span class="text-[14px] font-semibold tabular text-right">' +
+                    QUORUM.money(r.total) + '</span>' +
+            '</li>';
+    }).join("");
+
+    /* ---- UpcomingActivities ---------------------------------------------- */
+    var upcoming = [
+        { id: "alley",   title: "Artist alley", when: "Fri 3:00pm",  icon: "ticket",   who: ["sam", "maya", "alex"] },
+        { id: "dinner",  title: "Group dinner", when: "Sat 7:00pm",  icon: "utensils", who: ["sam", "jae", "liz"] },
+        { id: "karaoke", title: "Karaoke",      when: "Sat 10:00pm", icon: "mic",      who: ["maya", "jae", "noah"] }
+    ];
+
+    document.getElementById("upcoming-list").innerHTML = upcoming.map(function (a) {
+        return '' +
+            '<li>' +
+                '<a href="activities.html" class="flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg ' +
+                   'hover:bg-[#fbfaf7] transition-colors">' +
+                    '<span class="w-9 h-9 rounded-lg grid place-items-center shrink-0 ' +
+                          'bg-[var(--primary-tint)] text-[var(--primary)]">' +
+                        QUORUM.icon(a.icon, 18) + '</span>' +
+                    '<span class="min-w-0 flex-1 text-[14px]">' +
+                        '<span class="font-medium">' + a.title + '</span>' +
+                        '<span class="text-[var(--text-muted)] tabular"> · ' + a.when + '</span>' +
+                    '</span>' +
+                    QUORUM.avatarStack(a.who, "xs") +
+                    '<span class="q-sr-only">' + a.who.length + ' going</span>' +
+                '</a>' +
+            '</li>';
+    }).join("");
+
+    /* ---- Dismiss warning -------------------------------------------------- */
+    document.getElementById("dismiss-warning").addEventListener("click", function () {
+        document.getElementById("shrink-banner").remove();
+    });
+})();
+</script>
+</body>
+</html>

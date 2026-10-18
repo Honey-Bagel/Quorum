@@ -1,0 +1,21 @@
+{
+  "buildPath": "comp",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-09-15T01:54:54.583Z",
+        "reason": "DESIGN.md Typography specifies this exact stack ('Inter var' with system fallbacks) as an approved decision; the register was deliberately chosen by the user as category-standard Linear/Notion, executed at full craft per the Impeccable standing-exit rule."
+      },
+      {
+        "rule": "side-tab",
+        "value": "4px solid var(--warning)",
+        "createdAt": "2026-09-15T01:54:59.891Z",
+        "reason": "DESIGN.md Color: 'Amber means the overlap engine has flagged something, never decoration' and the accessibility constraint requires no state encoded in color alone. The left border is a non-color-dependent structural carrier on the overlap warning banner, present in the approved comps (.impeccable/mocks/screen-1-overview.png). Single semantic use, not a decorative card accent."
+      }
+    ]
+  }
+}

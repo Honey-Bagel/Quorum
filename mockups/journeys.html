@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Journeys · Quorum</title>
+<meta name="description" content="Every arrival and departure, in local time." />
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="assets/quorum.css" />
+</head>
+
+<!--
+  PORTS TO: app/(trip)/[tripId]/journeys/page.tsx
+  Components on this page:
+    <JourneyFilters />       filter pill row + sort + view toggle
+    <JourneyTable />         data table with hover row actions
+    <JourneyCardList />      phone stacked cards (same data)
+    <PasteConfirmationModal /> see screen-7; mounted from this page
+-->
+
+<body>
+<a href="#main" class="q-skip-link">Skip to main content</a>
+
+<div class="q-shell">
+    <div data-slot="sidebar"></div>
+
+    <div class="q-main">
+        <div data-slot="topbar"></div>
+
+        <main id="main" class="q-content">
+
+            <!-- ===== Page header ===== -->
+            <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div>
+                    <h1 class="q-page-title">Journeys</h1>
+                    <p class="q-caption mt-1.5">Every arrival and departure, in local time</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button type="button" class="q-btn q-btn-secondary" id="open-paste">
+                        <span data-icon="clipboard"></span> Paste confirmation
+                    </button>
+                    <button type="button" class="q-btn q-btn-primary">Add journey</button>
+                </div>
+            </div>
+
+            <!-- ===== Filters ===== -->
+            <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+
+                <div class="flex flex-wrap items-center gap-2.5" role="group" aria-label="Filter journeys">
+                    <button type="button" class="q-pill" aria-pressed="true">
+                        All <span class="q-pill-count tabular">6</span>
+                    </button>
+                    <button type="button" class="q-pill" aria-pressed="false">Arriving</button>
+                    <button type="button" class="q-pill" aria-pressed="false">Departing</button>
+                    <!-- Missing-cost state carries an icon and a count -->
+                    <button type="button" class="q-pill" aria-pressed="false">
+                        <span class="text-[var(--warning)]" data-icon="alertCircle" data-size="15"></span>
+                        Missing cost <span class="q-pill-count tabular">1</span>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <label class="q-sr-only" for="sort-select">Sort journeys</label>
+                    <div class="q-pill !rounded-lg !py-0 !px-0 overflow-hidden">
+                        <select id="sort-select" class="bg-transparent py-2.5 pl-3.5 pr-9 text-[13px] font-medium
+                                                        appearance-none cursor-pointer">
+                            <option>Sort: Arrival time</option>
+                            <option>Sort: Departure time</option>
+                            <option>Sort: Cost</option>
+                            <option>Sort: Member</option>
+                        </select>
+                    </div>
+
+                    <div class="q-segmented" role="group" aria-label="View mode">
+                        <button type="button" class="q-segmented-btn !px-3" aria-pressed="true">
+                            <span data-icon="list" data-size="18"></span>
+                            <span class="q-sr-only">Table view</span>
+                        </button>
+                        <button type="button" class="q-segmented-btn !px-3" aria-pressed="false">
+                            <span data-icon="gantt" data-size="18"></span>
+                            <span class="q-sr-only">Timeline view</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== Table / stacked cards ===== -->
+            <section class="q-card overflow-hidden q-responsive-table" aria-labelledby="journeys-heading">
+                <h2 id="journeys-heading" class="q-sr-only">All journeys</h2>
+
+                <div class="overflow-x-auto" tabindex="0" role="group" aria-label="Table, scrollable horizontally">
+                    <table class="q-table min-w-[900px]">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="q-th">Member</th>
+                                <th scope="col" class="q-th">Route</th>
+                                <th scope="col" class="q-th">Arrives</th>
+                                <th scope="col" class="q-th">Departs</th>
+                                <th scope="col" class="q-th">Carrier</th>
+                                <th scope="col" class="q-th text-right">Cost</th>
+                                <th scope="col"><span class="q-sr-only">Row actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody id="journey-rows"></tbody>
+                    </table>
+                </div>
+
+                <!-- Phone: one card per row, figure right-aligned -->
+                <ul id="journey-cards" class="q-stacked-card divide-y divide-[var(--border)]"></ul>
+
+                <!-- Pagination strip -->
+                <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5
+                            border-t border-[var(--border)]">
+                    <p class="q-caption tabular">6 journeys · 1 missing travel cost</p>
+
+                    <nav class="flex items-center gap-1.5" aria-label="Pagination">
+                        <button type="button" class="q-btn q-btn-secondary !p-2" disabled
+                                aria-label="Previous page">
+                            <span data-icon="chevronLeft" data-size="18"></span>
+                        </button>
+                        <a href="#" class="q-btn q-btn-secondary !px-3.5 !py-2 !text-[var(--primary)]
+                                           !border-[var(--primary)] tabular" aria-current="page">1</a>
+                        <button type="button" class="q-btn q-btn-secondary !p-2" aria-label="Next page">
+                            <span data-icon="chevronRight" data-size="18"></span>
+                        </button>
+                    </nav>
+                </div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<div data-slot="tabbar"></div>
+
+<!-- ===== screen-7: Paste confirmation modal ===== -->
+<div class="q-scrim" id="paste-modal" hidden>
+    <div class="q-modal" role="dialog" aria-modal="true" aria-labelledby="paste-title">
+
+        <div class="flex items-start justify-between gap-4 p-6 pb-5">
+            <div>
+                <h2 id="paste-title" class="text-[20px] font-semibold">Add from confirmation</h2>
+                <p class="q-caption mt-1">Paste a flight, train or hotel confirmation email</p>
+            </div>
+            <button type="button" class="q-btn q-btn-quiet !p-2 -mt-1 -mr-1" id="close-paste">
+                <span data-icon="close"></span><span class="q-sr-only">Close dialog</span>
+            </button>
+        </div>
+
+        <div class="grid gap-6 lg:grid-cols-2 px-6 pb-2 overflow-y-auto">
+
+            <!-- Pasted source -->
+            <div class="flex flex-col min-h-0">
+                <label class="q-sr-only" for="paste-source">Pasted confirmation text</label>
+                <textarea id="paste-source" spellcheck="false"
+                          class="flex-1 min-h-[300px] lg:min-h-[420px] p-4 rounded-lg resize-none
+                                 bg-[var(--sidebar)] border border-[var(--border)]
+                                 font-mono text-[12.5px] leading-relaxed text-[var(--text)]">From: Air Canada &lt;confirmation@aircanada.ca&gt;
+To: maya.chen@example.com
+Date: Tue, 20 May 2026 08:22:11 -0400
+Subject: Air Canada Booking Confirmation
+
+Thank you for choosing Air Canada.
+
+Booking Reference: 7K9L2M
+Reservation Date: 20 May 2026
+
+Passenger
+---------
+Maya Chen
+
+Flight Details
+--------------
+Flight: AC 537
+Date: Thu 24 Oct 2026
+From: YYZ Toronto Pearson (Terminal 1)
+      Depart: Thu 24 Oct 2026, 8:15pm EDT
+To: PDX Portland Intl (Terminal Main)
+      Arrive: Thu 24 Oct 2026, 11:40pm PDT
+
+Fare Amount: 612.00 CAD
+Taxes, fees and charges: 0.00 CAD
+Total: 612.00 CAD</textarea>
+
+                <div class="flex items-center justify-between gap-3 mt-3">
+                    <p class="q-caption tabular">Pasted 1,204 characters</p>
+                    <button type="button" class="q-btn q-btn-secondary !py-2 !px-3.5 !text-[13px]">Clear</button>
+                </div>
+            </div>
+
+            <!-- Parsed fields — never trusted silently -->
+            <div>
+                <span class="q-tag q-tag-parsed !text-[13px] !px-3 !py-1.5">
+                    Parsed <span data-icon="sparkles" data-size="15"></span>
+                </span>
+                <p class="q-caption mt-2.5 mb-4">Check these before saving</p>
+
+                <div class="space-y-3.5" id="parsed-fields"></div>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 p-6 pt-5 mt-2
+                    border-t border-[var(--border)]">
+            <p class="q-caption">You can edit anything before saving</p>
+            <div class="flex items-center gap-3">
+                <button type="button" class="q-btn q-btn-secondary" id="cancel-paste">Cancel</button>
+                <button type="button" class="q-btn q-btn-primary">Save journey</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="assets/quorum.js"></script>
+<script>
+(function () {
+    "use strict";
+
+    QUORUM.mountShell("journeys", "Journeys");
+
+    function hydrateIcons(root) {
+        (root || document).querySelectorAll("[data-icon]").forEach(function (el) {
+            el.outerHTML = QUORUM.icon(el.dataset.icon, Number(el.dataset.size) || 20);
+        });
+    }
+    hydrateIcons();
+
+    /* ---- JourneyTable ---------------------------------------------------- */
+    function costCell(j) {
+        if (j.cost === null) {
+            /* Missing cost carries an explicit action + label, not a color state */
+            return '<button type="button" class="q-btn q-btn-secondary !py-1.5 !px-3 !text-[13px] ' +
+                   '!bg-[var(--primary-tint)] !border-[#cbdcc5] !text-[var(--primary)]">Add cost</button>';
+        }
+        return '<span class="text-[14px] font-medium tabular">' +
+               QUORUM.money(j.cost, { cents: true }) + '</span>';
+    }
+
+    function timeCell(value, tz) {
+        return '<span class="block text-[14px] tabular">' + value + '</span>' +
+               '<span class="block text-[13px] text-[var(--text-muted)] tabular">' + tz + '</span>';
+    }
+
+    document.getElementById("journey-rows").innerHTML = QUORUM.journeys.map(function (j) {
+        var m = QUORUM.byId[j.id];
+        var missing = j.cost === null;
+
+        return '' +
+        '<tr>' +
+            '<th scope="row" class="font-normal">' +
+                '<span class="flex items-center gap-3">' +
+                    QUORUM.avatar(j.id, "lg") +
+                    '<span class="min-w-0">' +
+                        '<span class="flex items-center gap-1.5">' +
+                            '<span class="text-[14px] font-semibold truncate">' + m.name + '</span>' +
+                            (missing
+                                ? '<span class="text-[var(--warning)]" title="Missing travel cost">' +
+                                  QUORUM.icon("alertCircle", 15) +
+                                  '<span class="q-sr-only">Missing travel cost</span></span>'
+                                : '') +
+                        '</span>' +
+                        '<span class="block text-[13px] text-[var(--text-muted)]">' + m.city + '</span>' +
+                    '</span>' +
+                '</span>' +
+            '</th>' +
+            '<td>' +
+                '<span class="inline-flex items-center gap-2 text-[14px] font-medium tabular">' +
+                    j.from + '<span class="text-[var(--text-muted)]">' +
+                    QUORUM.icon("arrowRight", 16) + '</span>' + j.to +
+                '</span>' +
+            '</td>' +
+            '<td>' + timeCell(j.arrives, j.tz) + '</td>' +
+            '<td>' + timeCell(j.departs, j.tz) + '</td>' +
+            '<td>' +
+                '<span class="flex items-center gap-2">' +
+                    '<span class="text-[14px]">' + j.carrier + '</span>' +
+                    (j.parsed ? '<span class="q-tag q-tag-parsed">Parsed</span>' : '') +
+                '</span>' +
+                '<span class="block text-[13px] text-[var(--text-muted)] tabular">' + j.code + '</span>' +
+            '</td>' +
+            '<td class="text-right">' + costCell(j) + '</td>' +
+            '<td>' +
+                '<span class="q-row-actions flex items-center gap-1 justify-end">' +
+                    '<button type="button" class="q-btn q-btn-quiet !p-1.5" aria-label="Edit ' + m.name + '\'s journey">' +
+                        QUORUM.icon("pencil", 18) + '</button>' +
+                    '<button type="button" class="q-btn q-btn-quiet !p-1.5" aria-label="Delete ' + m.name + '\'s journey">' +
+                        QUORUM.icon("trash", 18) + '</button>' +
+                    '<button type="button" class="q-btn q-btn-quiet !p-1.5" aria-label="More options for ' + m.name + '">' +
+                        QUORUM.icon("dots", 18) + '</button>' +
+                '</span>' +
+            '</td>' +
+        '</tr>';
+    }).join("");
+
+    /* ---- JourneyCardList (phone) ----------------------------------------- */
+    document.getElementById("journey-cards").innerHTML = QUORUM.journeys.map(function (j) {
+        var m = QUORUM.byId[j.id];
+        var missing = j.cost === null;
+
+        return '' +
+        '<li class="p-4">' +
+            '<div class="flex items-start justify-between gap-3">' +
+                '<div class="flex items-center gap-3 min-w-0">' +
+                    QUORUM.avatar(j.id, "lg") +
+                    '<div class="min-w-0">' +
+                        '<p class="text-[14px] font-semibold truncate">' + m.name + '</p>' +
+                        '<p class="text-[13px] text-[var(--text-muted)]">' + m.city + '</p>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="text-right shrink-0">' +
+                    (missing
+                        ? '<span class="q-tag q-tag-warning">' + QUORUM.icon("alertCircle", 13) +
+                          ' Missing cost</span>'
+                        : '<span class="text-[15px] font-semibold tabular">' +
+                          QUORUM.money(j.cost, { cents: true }) + '</span>') +
+                '</div>' +
+            '</div>' +
+
+            '<dl class="grid grid-cols-2 gap-x-4 gap-y-2.5 mt-3.5 text-[13px]">' +
+                '<div><dt class="q-th mb-0.5">Route</dt>' +
+                    '<dd class="tabular font-medium">' + j.from + ' → ' + j.to + '</dd></div>' +
+                '<div><dt class="q-th mb-0.5">Carrier</dt>' +
+                    '<dd>' + j.carrier + ' <span class="text-[var(--text-muted)] tabular">' +
+                    j.code + '</span></dd></div>' +
+                '<div><dt class="q-th mb-0.5">Arrives</dt>' +
+                    '<dd class="tabular">' + j.arrives + ' ' + j.tz + '</dd></div>' +
+                '<div><dt class="q-th mb-0.5">Departs</dt>' +
+                    '<dd class="tabular">' + j.departs + ' ' + j.tz + '</dd></div>' +
+            '</dl>' +
+
+            (missing
+                ? '<button type="button" class="q-btn q-btn-secondary w-full mt-3.5 !text-[13px] ' +
+                  '!bg-[var(--primary-tint)] !border-[#cbdcc5] !text-[var(--primary)]">Add cost</button>'
+                : '') +
+        '</li>';
+    }).join("");
+
+    /* ---- PasteConfirmationModal ------------------------------------------ */
+    var fields = [
+        { label: "Traveller", value: "Maya Chen" },
+        { label: "Carrier",   value: "Air Canada" },
+        { label: "Flight",    value: "AC 537" },
+        { label: "From",      value: "YYZ Toronto Pearson" },
+        { label: "To",        value: "PDX Portland Intl" },
+        { label: "Arrives",   value: "Thu 24 Oct 2026, 11:40pm", suffix: "PDT" },
+        { label: "Cost",      value: "$612.00 CAD", lowConfidence: true }
+    ];
+
+    document.getElementById("parsed-fields").innerHTML = fields.map(function (f, i) {
+        var id = "pf-" + i;
+        var warn = f.lowConfidence;
+
+        return '' +
+        '<div>' +
+            '<label for="' + id + '" class="q-th block mb-1.5">' + f.label + '</label>' +
+            '<div class="flex items-center gap-2">' +
+                '<div class="relative flex-1">' +
+                    '<input id="' + id + '" class="q-input tabular' +
+                        (warn ? ' q-input-warning pr-10' : (f.suffix ? ' pr-14' : '')) + '"' +
+                        ' value="' + f.value + '"' +
+                        (warn ? ' aria-describedby="' + id + '-note"' : '') + ' />' +
+                    (f.suffix
+                        ? '<span class="absolute right-2.5 top-1/2 -translate-y-1/2 q-tag q-tag-neutral">' +
+                          f.suffix + '</span>'
+                        : '') +
+                    (warn
+                        ? '<span class="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--warning)]">' +
+                          QUORUM.icon("alertCircle", 18) + '</span>'
+                        : '') +
+                '</div>' +
+                '<button type="button" class="q-btn q-btn-quiet !p-2" ' +
+                        'aria-label="Edit ' + f.label.toLowerCase() + '">' +
+                    QUORUM.icon("pencil", 18) + '</button>' +
+            '</div>' +
+            /* Low confidence carries an icon and a sentence, never color alone */
+            (warn
+                ? '<p id="' + id + '-note" class="flex items-center gap-1.5 mt-1.5 text-[13px] ' +
+                  'font-medium text-[var(--warning)]">' + QUORUM.icon("alertCircle", 15) +
+                  ' Low confidence — please confirm</p>'
+                : '') +
+        '</div>';
+    }).join("");
+
+    var modal = document.getElementById("paste-modal");
+    var openBtn = document.getElementById("open-paste");
+    var lastFocus = null;
+
+    function openModal() {
+        lastFocus = document.activeElement;
+        modal.hidden = false;
+        document.body.style.overflow = "hidden";
+        modal.querySelector("#paste-source").focus();
+    }
+
+    function closeModal() {
+        modal.hidden = true;
+        document.body.style.overflow = "";
+        if (lastFocus) lastFocus.focus();
+    }
+
+    openBtn.addEventListener("click", openModal);
+    document.getElementById("close-paste").addEventListener("click", closeModal);
+    document.getElementById("cancel-paste").addEventListener("click", closeModal);
+
+    modal.addEventListener("click", function (e) {
+        if (e.target === modal) closeModal();
+    });
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modal.hidden) closeModal();
+    });
+
+    /* Focus trap */
+    modal.addEventListener("keydown", function (e) {
+        if (e.key !== "Tab") return;
+        var f = modal.querySelectorAll(
+            'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!f.length) return;
+        var first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault(); last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault(); first.focus();
+        }
+    });
+
+    /* Open the modal directly via journeys.html#paste (screen-7 review link) */
+    if (location.hash === "#paste") openModal();
+
+    /* ---- Filter pill group ------------------------------------------------ */
+    var pills = document.querySelectorAll('[aria-label="Filter journeys"] .q-pill');
+    pills.forEach(function (p) {
+        p.addEventListener("click", function () {
+            pills.forEach(function (o) { o.setAttribute("aria-pressed", String(o === p)); });
+        });
+    });
+})();
+</script>
+</body>
+</html>
