@@ -409,18 +409,23 @@ function PastePane({
     const [state, formAction, pending] = useActionState(parse, EMPTY_PARSE);
     const [text, setText] = useState("");
 
-    // A parse result is a candidate for review, never a write. Lifting it into
-    // the form is the whole of what "parsed" means here.
+    const segments = state.result?.segments ?? [];
+
+    // PHASE 5: a confirmation with both legs on it used to fill the form with
+    // the first and invite a second paste. One paste now offers every leg it
+    // found, and the reader picks which to review. A round-trip confirmation
+    // is the common case, not the edge case.
+    //
+    // A single result still auto-fills, because picking from a list of one is
+    // a click that buys nothing. A parse result is a candidate for review
+    // either way, never a write (invariant 4).
     useEffect(() => {
-        const segment = state.result?.segments?.[0];
-        if (!segment) return;
-        onCandidate(segment, state.sourceText ?? "", state.result?.uncertainFields ?? []);
+        if (segments.length !== 1) return;
+        onCandidate(segments[0], state.sourceText ?? "", state.result?.uncertainFields ?? []);
         // `onCandidate` is recreated each render; the result identity is what
         // should drive this, so it is the only dependency that matters.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [state.result]);
-
-    const extraSegments = (state.result?.segments?.length ?? 0) - 1;
 
     return (
         <div className="flex flex-col min-h-0">
@@ -474,16 +479,9 @@ function PastePane({
                 <div className="q-banner-info mt-3 !py-3">
                     <Sparkles size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
                     <p className="text-[13px]">
-                        Filled in from the {state.result.documentType} confirmation. Check every
-                        field before saving.
-                        {extraSegments > 0 && (
-                            <>
-                                {" "}
-                                It also found {extraSegments} other leg
-                                {extraSegments === 1 ? "" : "s"} — save this one, then paste again
-                                for that one.
-                            </>
-                        )}
+                        {segments.length > 1
+                            ? `Found ${segments.length} legs on this ${state.result.documentType} confirmation. Pick one to review — the other stays on this list.`
+                            : `Filled in from the ${state.result.documentType} confirmation. Check every field before saving.`}
                         {state.result.notes && (
                             <span className="block mt-1 text-[var(--text-muted)]">
                                 {state.result.notes}
@@ -491,6 +489,53 @@ function PastePane({
                         )}
                     </p>
                 </div>
+            )}
+
+            {/* The multi-leg picker. Each row is a candidate, and choosing one
+                loads it into the form for review — it is still never a write
+                (invariant 4). The list stays up, so the second leg is one
+                click away after the first is saved. */}
+            {segments.length > 1 && (
+                <ul className="flex flex-col gap-2 mt-3">
+                    {segments.map((seg, i) => {
+                        const [date, time] = (seg.localDateTime ?? "").split("T");
+
+                        return (
+                            <li key={`${seg.kind}-${seg.localDateTime}-${i}`}>
+                                <button
+                                    type="button"
+                                    className="w-full text-left p-3 rounded-lg border border-[var(--border-strong)]
+                                               hover:bg-[var(--sidebar)] transition-colors flex items-start gap-3"
+                                    onClick={() =>
+                                        onCandidate(
+                                            seg,
+                                            state.sourceText ?? "",
+                                            state.result?.uncertainFields ?? [],
+                                        )
+                                    }
+                                >
+                                    <span className="q-tag q-tag-parsed !text-[11px] shrink-0 mt-px">
+                                        {seg.kind === "arrival" ? "Arrival" : "Departure"}
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-[13px] font-medium tabular">
+                                            {date || "No date found"}
+                                            {time ? ` · ${time.slice(0, 5)}` : ""}
+                                        </span>
+                                        <span className="q-caption !mt-0.5 block truncate">
+                                            {[seg.carrier, seg.origin, seg.destination]
+                                                .filter(Boolean)
+                                                .join(" · ") || "No route found"}
+                                        </span>
+                                    </span>
+                                    <span className="text-[13px] font-medium text-[var(--primary)] shrink-0">
+                                        Review
+                                    </span>
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
             )}
         </div>
     );

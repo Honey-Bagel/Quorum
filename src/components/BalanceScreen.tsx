@@ -66,17 +66,21 @@ export function BalanceScreen({ tripId, model }: { tripId: string; model: Balanc
                 </div>
 
                 <div className="flex items-center gap-3">
-                    {/* Calendar export is week 9. The button holds its place
-                        rather than promising something that does not work. */}
-                    <button
-                        type="button"
+                    {/* PHASE 5: real now. A route handler generates an .ics the
+                        browser downloads and any calendar app imports — no
+                        Google OAuth, so the blank GOOGLE_CLIENT_ID never
+                        blocked it. An anchor rather than a button because it is
+                        a navigation to a file, which `download` and middle-click
+                        both then handle correctly. */}
+                    <a
+                        href={`/trips/${tripId}/export`}
                         className="q-btn q-btn-secondary"
-                        disabled
+                        download
                         aria-describedby="export-note"
                     >
                         <Download size={18} strokeWidth={1.75} aria-hidden="true" />
                         Export
-                    </button>
+                    </a>
 
                     <SettleUpButton
                         open={settleOpen}
@@ -88,7 +92,8 @@ export function BalanceScreen({ tripId, model }: { tripId: string; model: Balanc
             </div>
 
             <p id="export-note" className="q-sr-only">
-                Export is not available yet — calendar and summary export arrive in week 9.
+                Downloads a calendar file (.ics) with the everyone-here window, your own
+                travel legs, the trip&apos;s activities and the decision deadline.
             </p>
 
             {/* ===== Stat cards ===== */}

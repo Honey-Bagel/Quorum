@@ -139,6 +139,8 @@ function toLeg(segment: SegmentRow, j: JourneyRow, tripZone: string): LegView {
     return {
         segmentId: segment.id,
         when: dateTime(segment.datetimeUtc, zone),
+        // Sorting needs an ordering; the string above is for reading.
+        atMs: segment.datetimeUtc.getTime(),
         zoneAbbrev: zoneAbbrev(segment.datetimeUtc, zone),
         carrier: segment.carrier,
         confirmationCode: segment.confirmationCode,

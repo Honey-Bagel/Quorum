@@ -50,6 +50,16 @@ export interface LegView {
     segmentId: string;
     /** "Sat 24 Oct, 11:40pm" */
     when: string;
+    /**
+     * The instant as epoch milliseconds, for sorting only.
+     *
+     * Not a zone violation: an epoch number carries no zone at all, and the
+     * client never formats it — `when` above is the rendered string, converted
+     * server-side in the destination zone (invariant 2). Sorting needs an
+     * ordering, and ordering formatted strings would sort "Sat" before "Sun"
+     * alphabetically rather than chronologically.
+     */
+    atMs: number;
     /** "PDT" */
     zoneAbbrev: string;
     /** Form values, so editing opens pre-filled without a second query. */
@@ -60,6 +70,9 @@ export interface LegView {
 }
 
 type Filter = "all" | "arriving" | "departing" | "missing";
+
+/** The comp's four sort orders (mockups/journeys.html, #sort-select). */
+type Sort = "arrival" | "departure" | "cost" | "member";
 
 interface ShrinkInfo {
     beforeHours: number;
@@ -83,6 +96,8 @@ export function JourneyList({
     viewerMembershipId: string;
 }) {
     const [filter, setFilter] = useState<Filter>("all");
+    // PHASE 5: the comp's sort control, deliberately deferred from week 3.
+    const [sort, setSort] = useState<Sort>("arrival");
 
     // Set by the last successful save; cleared when another dialog opens, so
     // the banner always refers to the change the reader just made.
@@ -114,17 +129,45 @@ export function JourneyList({
     );
 
     const visible = useMemo(() => {
-        switch (filter) {
-            case "arriving":
-                return journeys.filter((j) => j.arrival);
-            case "departing":
-                return journeys.filter((j) => j.departure);
-            case "missing":
-                return journeys.filter((j) => j.missingCost);
-            default:
-                return journeys.filter((j) => j.arrival || j.departure);
-        }
-    }, [journeys, filter]);
+        const filtered = (() => {
+            switch (filter) {
+                case "arriving":
+                    return journeys.filter((j) => j.arrival);
+                case "departing":
+                    return journeys.filter((j) => j.departure);
+                case "missing":
+                    return journeys.filter((j) => j.missingCost);
+                default:
+                    return journeys.filter((j) => j.arrival || j.departure);
+            }
+        })();
+
+        // A missing value always sorts last rather than as zero: somebody who
+        // has not entered a cost is not the cheapest traveller, and somebody
+        // with no flight yet is not the earliest arrival.
+        const last = Number.POSITIVE_INFINITY;
+
+        return filtered.slice().sort((a, b) => {
+            switch (sort) {
+                case "departure":
+                    return (
+                        (a.departure?.atMs ?? last) -
+                        (b.departure?.atMs ?? last)
+                    );
+                case "cost":
+                    // Descending: the point of the screen is the disparity, and
+                    // the expensive journeys are the ones worth looking at.
+                    return (b.totalCostCents ?? -1) - (a.totalCostCents ?? -1);
+                case "member":
+                    return a.displayName.localeCompare(b.displayName);
+                default:
+                    return (
+                        (a.arrival?.atMs ?? last) -
+                        (b.arrival?.atMs ?? last)
+                    );
+            }
+        });
+    }, [journeys, filter, sort]);
 
     function openAdd(mode: "manual" | "paste") {
         setShrink(null);
@@ -222,6 +265,26 @@ export function JourneyList({
                                     Missing cost
                                 </FilterPill>
                             )}
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <label className="q-sr-only" htmlFor="journey-sort">
+                                Sort journeys
+                            </label>
+                            <div className="q-pill !rounded-lg !py-0 !px-0 overflow-hidden">
+                                <select
+                                    id="journey-sort"
+                                    value={sort}
+                                    onChange={(e) => setSort(e.target.value as Sort)}
+                                    className="bg-transparent py-2.5 pl-3.5 pr-9 text-[13px] font-medium
+                                               appearance-none cursor-pointer"
+                                >
+                                    <option value="arrival">Sort: Arrival time</option>
+                                    <option value="departure">Sort: Departure time</option>
+                                    <option value="cost">Sort: Cost</option>
+                                    <option value="member">Sort: Member</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
