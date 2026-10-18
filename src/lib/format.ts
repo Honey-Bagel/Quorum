@@ -128,6 +128,30 @@ export function calendarDayLabel(date: string) {
     return format(new TZDate(Date.UTC(year, month - 1, day), "UTC"), "EEE d MMM");
 }
 
+/**
+ * A chat timestamp: bare time inside today, with the date before that.
+ *
+ * The comp shows "7:42pm" on every bubble, which only reads correctly for
+ * messages sent today — on a thread with yesterday's messages in it, two
+ * bubbles an hour apart on different days would look a minute apart. Older
+ * messages therefore carry their date.
+ *
+ * `now` is explicit, like `daysUntil` and `deadlineStatus`, so the clock is
+ * read in a data function rather than during render (`react-hooks/purity`).
+ */
+export function relativeOrTime(
+    instant: Date | number,
+    timezone: string,
+    now: Date | number = Date.now(),
+) {
+    const sameDay =
+        inZone(instant, timezone, "yyyy-MM-dd") === inZone(now, timezone, "yyyy-MM-dd");
+
+    return sameDay
+        ? inZone(instant, timezone, "h:mmaaa")
+        : inZone(instant, timezone, "EEE d MMM, h:mmaaa");
+}
+
 /* --- Durations ----------------------------------------------------------- */
 
 /** 41 -> "41h". 41.5 -> "41h 30m". Used for the overlap window chip. */

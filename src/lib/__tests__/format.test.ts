@@ -4,6 +4,7 @@ import {
     duration,
     daysUntil,
     deadlineStatus,
+    relativeOrTime,
     dateTime,
     timeOnly,
     zoneAbbrev,
@@ -156,6 +157,39 @@ describe("deadline round-trip through a zone change (phase 2)", () => {
 
         expect(again!.getTime()).toBe(stored!.getTime());
         expect(inZone(again!, "America/Los_Angeles", "HH:mm")).toBe("12:00");
+    });
+});
+
+describe("relativeOrTime (phase 4 chat timestamps)", () => {
+    const zone = "America/Los_Angeles";
+
+    it("shows a bare time for a message sent today", () => {
+        // 2026-10-25T02:42Z is 7:42pm PDT on the 24th.
+        const now = new Date("2026-10-25T05:00:00Z");
+        expect(relativeOrTime(new Date("2026-10-25T02:42:00Z"), zone, now)).toBe("7:42pm");
+    });
+
+    it("includes the date for an older message", () => {
+        // The comp shows a bare time on every bubble, which would make two
+        // messages on different days look minutes apart.
+        const now = new Date("2026-10-26T05:00:00Z");
+        expect(relativeOrTime(new Date("2026-10-25T02:42:00Z"), zone, now)).toBe(
+            "Sat 24 Oct, 7:42pm",
+        );
+    });
+
+    it("decides same-day in the trip's zone, not in UTC", () => {
+        // Both instants fall on 24 Oct in America/Los_Angeles (11:30pm and
+        // 11:50pm PDT) but on 25 Oct in UTC. Comparing in UTC would call these
+        // "today" and split them across a day divider twenty minutes apart.
+        const now = new Date("2026-10-25T06:50:00Z");
+        const sent = new Date("2026-10-25T06:30:00Z");
+
+        expect(relativeOrTime(sent, zone, now)).toBe("11:30pm");
+        // Stated explicitly: the same pair compared in UTC straddles midnight.
+        expect(inZone(sent, "UTC", "yyyy-MM-dd")).not.toBe(
+            inZone(sent, zone, "yyyy-MM-dd"),
+        );
     });
 });
 

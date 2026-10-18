@@ -32,11 +32,12 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { memberships, messages, pledges, trips, users } from "@/db/schema";
+import { memberships, pledges, trips, users } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
 import { listPledges, quorumIsMet, toQuorumMembers } from "@/lib/commitment";
 import { buildQuorumModel, maxThreshold } from "@/lib/quorum";
 import { quorumMetMessage, sendEmail } from "@/lib/email";
+import { writeSystemCard } from "@/lib/messages";
 
 export interface PledgeFormState {
     error?: string;
@@ -233,26 +234,21 @@ async function announceIfQuorumMet(tripId: string, wasMet: boolean): Promise<boo
 
     if (!isMet || wasMet) return isMet && !wasMet;
 
-    // The durable in-app notice. `messages.systemKind` already reserves
-    // "quorum_met" in the schema; phase 4's chat screen renders it, and writing
-    // it now means the card exists for every quorum that closes before that
-    // screen does, rather than only for ones that close after.
-    try {
-        const met = await quorumSummary(tripId);
+    // The durable in-app notice, now written through phase 4's
+    // `writeSystemCard`: best-effort, never throwing, and de-duplicated so two
+    // members pledging seconds apart do not both announce the same event.
+    //
+    // Deliberately no names and no thresholds in the body — the system card
+    // crosses the same privacy boundary the screen does (design doc § 4).
+    const met = await quorumSummary(tripId);
 
-        await db.insert(messages).values({
-            tripId,
-            authorId: null,
-            systemKind: "quorum_met",
-            // Deliberately no names and no thresholds: the system card crosses
-            // the same privacy boundary the screen does (design doc § 4).
-            body:
-                `Quorum met — ${met.setSize} ${met.setSize === 1 ? "person is" : "people are"} in ` +
-                "and every pledge in that group is satisfied. Time to book.",
-        });
-    } catch (err) {
-        console.error("[quorum] could not write the system card", err);
-    }
+    await writeSystemCard({
+        tripId,
+        kind: "quorum_met",
+        body:
+            `Quorum met — ${met.setSize} ${met.setSize === 1 ? "person is" : "people are"} in ` +
+            "and every pledge in that group is satisfied. Time to book.",
+    });
 
     // Email, which is a no-op until RESEND_API_KEY is set and says so in the
     // log rather than throwing (PLAN.md decision 2).
@@ -268,7 +264,6 @@ async function announceIfQuorumMet(tripId: string, wasMet: boolean): Promise<boo
             .innerJoin(users, eq(users.id, memberships.userId))
             .where(eq(memberships.tripId, tripId));
 
-        const met = await quorumSummary(tripId);
         const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
 
         await sendEmail(

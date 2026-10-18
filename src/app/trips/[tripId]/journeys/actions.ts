@@ -23,6 +23,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { memberships, segmentChanges, segments } from "@/db/schema";
+import { writeSystemCard } from "@/lib/messages";
 import { requireMembership } from "@/lib/auth";
 import { parseDollarsToCents } from "@/lib/money";
 import { extractConfirmation, ExtractionError, toUtcInstant } from "@/lib/extract";
@@ -271,6 +272,25 @@ async function recordWindowChange(entry: {
         await db.insert(segmentChanges).values(entry);
     } catch (error) {
         console.error("Failed to record window change", error);
+    }
+
+    // PHASE 4: a shrink also emits a durable system card into the chat thread.
+    // The standing banner on the overview is dismissible per-reader and
+    // retires itself once the window is restored; the card is the permanent
+    // record that the window moved, which is what makes the thread a history
+    // rather than a notification feed.
+    //
+    // Only a real shrink, and only a material one. A window that grew is good
+    // news nobody needs a card about, and rounding noise under a tenth of an
+    // hour is not an event.
+    if (entry.afterHours < entry.beforeHours - 0.1) {
+        await writeSystemCard({
+            tripId: entry.tripId,
+            kind: "overlap_shrink",
+            body:
+                `The everyone-here window went from ${entry.beforeHours}h to ` +
+                `${entry.afterHours}h after a journey change.`,
+        });
     }
 }
 
