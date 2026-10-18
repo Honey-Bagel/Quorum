@@ -7,6 +7,7 @@
  */
 
 import Link from "next/link";
+import { Settings } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { SignOutButton } from "./SignOutButton";
 import type { TripMember } from "@/lib/trips";
@@ -42,6 +43,17 @@ export function TopBar({
                     </li>
                 </ol>
             </nav>
+
+            {/* Settings is a header link, not an eighth nav tab: seven tabs is
+                already the comp's full width on a phone. */}
+            <Link
+                href={`/trips/${tripId}/settings`}
+                className="q-btn q-btn-quiet !p-2"
+                title="Trip settings"
+            >
+                <Settings size={18} strokeWidth={1.75} aria-hidden="true" />
+                <span className="q-sr-only">Trip settings</span>
+            </Link>
 
             <SignOutButton className="hidden sm:inline-flex" />
 

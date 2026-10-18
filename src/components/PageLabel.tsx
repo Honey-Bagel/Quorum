@@ -16,7 +16,10 @@ export function PageLabel({ tripId }: { tripId: string }) {
     const rest = pathname.startsWith(base) ? pathname.slice(base.length) : "";
     const segment = rest.replace(/^\//, "").split("/")[0] ?? "";
 
+    // Routes that exist but are deliberately not in TRIP_NAV: both are header
+    // links rather than tabs, so neither has a nav entry to read a label from.
     if (segment === "invite") return <>Invite</>;
+    if (segment === "settings") return <>Settings</>;
 
     const item = TRIP_NAV.find((n) => n.segment === segment) ?? TRIP_NAV[0];
     return <>{item.label}</>;

@@ -109,6 +109,56 @@ describe("deadlineStatus", () => {
     });
 });
 
+describe("deadline round-trip through a zone change (phase 2)", () => {
+    // The settings form shows a stored UTC instant as a wall-clock date and
+    // time in the trip's zone, and posts those same parts back. Re-anchoring
+    // them in a NEW zone is what makes "decide by 5pm" keep meaning 5pm where
+    // the trip is — so the stored instant moves, which the action reports.
+    it("keeps the wall-clock reading and moves the instant", () => {
+        const stored = fromZonedParts("2026-09-12", "17:00", "America/Los_Angeles");
+        expect(stored).not.toBeNull();
+
+        // What the form renders for the old zone.
+        const shownDate = inZone(stored!, "America/Los_Angeles", "yyyy-MM-dd");
+        const shownTime = inZone(stored!, "America/Los_Angeles", "HH:mm");
+        expect(shownDate).toBe("2026-09-12");
+        expect(shownTime).toBe("17:00");
+
+        // Posted back unchanged, but re-anchored in Tokyo.
+        const reanchored = fromZonedParts(shownDate, shownTime, "Asia/Tokyo");
+        expect(reanchored).not.toBeNull();
+
+        // Still 5pm, now 5pm in Tokyo — so the underlying instant differs.
+        expect(inZone(reanchored!, "Asia/Tokyo", "HH:mm")).toBe("17:00");
+        expect(reanchored!.getTime()).not.toBe(stored!.getTime());
+    });
+
+    it("round-trips unchanged when the zone is unchanged", () => {
+        const stored = fromZonedParts("2026-09-12", "17:00", "America/Los_Angeles");
+        const again = fromZonedParts(
+            inZone(stored!, "America/Los_Angeles", "yyyy-MM-dd"),
+            inZone(stored!, "America/Los_Angeles", "HH:mm"),
+            "America/Los_Angeles",
+        );
+
+        expect(again!.getTime()).toBe(stored!.getTime());
+    });
+
+    it("survives a DST boundary in the trip's own zone", () => {
+        // 1 Nov 2026 is the fall-back day in America/Los_Angeles, the same
+        // date the week-3 timeline test uses.
+        const stored = fromZonedParts("2026-11-01", "12:00", "America/Los_Angeles");
+        const again = fromZonedParts(
+            inZone(stored!, "America/Los_Angeles", "yyyy-MM-dd"),
+            inZone(stored!, "America/Los_Angeles", "HH:mm"),
+            "America/Los_Angeles",
+        );
+
+        expect(again!.getTime()).toBe(stored!.getTime());
+        expect(inZone(again!, "America/Los_Angeles", "HH:mm")).toBe("12:00");
+    });
+});
+
 describe("timezone rendering", () => {
     // 2026-10-25T06:40Z is 11:40pm PDT on 24 Oct.
     const instant = new Date("2026-10-25T06:40:00Z");

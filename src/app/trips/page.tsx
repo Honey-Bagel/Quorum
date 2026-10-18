@@ -12,14 +12,28 @@ import { SignOutButton } from "@/components/SignOutButton";
 
 export const metadata = { title: "Your trips · Quorum" };
 
-export default async function TripsPage() {
+export default async function TripsPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ left?: string }>;
+}) {
     if (!(await getSessionUser())) redirect("/sign-in?next=/trips");
 
-    const trips = await listMyTrips();
+    const [trips, { left }] = await Promise.all([listMyTrips(), searchParams]);
 
     return (
         <main id="main" className="min-h-screen p-5 sm:p-8">
             <div className="mx-auto w-full max-w-[720px]">
+                {left && (
+                    <div className="q-system-card mb-6" role="status">
+                        <span className="font-semibold">You left the trip.</span>
+                        <span className="q-caption">
+                            Your journey, lodging and pledge went with you. Expenses you
+                            paid for stayed on the trip.
+                        </span>
+                    </div>
+                )}
+
                 <div className="flex flex-wrap items-start justify-between gap-4 mb-7">
                     <div>
                         <h1 className="q-page-title">Your trips</h1>
