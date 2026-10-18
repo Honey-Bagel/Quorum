@@ -104,11 +104,18 @@ src/
     (auth)/               Sign-in, and the auth server actions
     auth/callback/        OAuth + magic link -> session
     join/[code]/          Invite landing
+    api/cron/deadline/    The deadline sweep, gated on CRON_SECRET
     trips/                Trip list, /new, and actions.ts
-    trips/[tripId]/       Trip shell + overview, invite; remaining stubs
-    trips/[tripId]/journeys/   Segments, timeline, paste-to-parse + actions.ts
-    trips/[tripId]/lodging/    Lodging kind + separately-paid cost + actions.ts
-    trips/[tripId]/expenses/   Expenses, share assignment + actions.ts
+    trips/[tripId]/       Trip shell + overview, invite
+    trips/[tripId]/journeys/    Segments, timeline, paste-to-parse + actions.ts
+    trips/[tripId]/lodging/     Lodging kind + separately-paid cost + actions.ts
+    trips/[tripId]/expenses/    Expenses, share assignment + actions.ts
+    trips/[tripId]/balance/     Burden chart, rebalance dial, settle-up + actions.ts
+    trips/[tripId]/commitment/  actions.ts only — the controls live on the overview
+    trips/[tripId]/activities/  Propose, RSVP, window warning + actions.ts
+    trips/[tripId]/chat/        Thread, composer, rail + actions.ts
+    trips/[tripId]/settings/    Trip details, invite code, roster + actions.ts
+    trips/[tripId]/export/      route.ts — the .ics download
   components/
     nav.ts                TRIP_NAV — the one nav model
     Sidebar, TopBar, TripNav, Avatar, InviteLink, ...
@@ -116,8 +123,13 @@ src/
     PresenceTimeline                  The signature overlap component
     DropOnePanel, PickupSuggestions   Counterfactuals, shared rides
     TripStats, CostPerPersonCard      The overview dashboard
+    QuorumCard, PledgeDialog          Conditional commitment
     UpcomingCard, StandingShrinkBanner
     LodgingList, ExpenseList          Lodging and expense screens
+    BalanceScreen, BalanceStats, BurdenChart, RebalancePanel, SettleUpList
+    ActivitiesScreen, ActivityControls, ProposeActivityDialog
+    ChatScreen                        Thread, system cards, composer, rail
+    SettingsScreen                    Trip settings (no comp; built from q-*)
   db/
     schema.ts     Drizzle schema — the data model from the design doc
     index.ts      Lazy-connecting Drizzle client
@@ -125,6 +137,7 @@ src/
     overlap.ts    Overlap solver, shrink warnings, pickup clustering
     burden.ts     Burden calculation + debt simplification
     rebalance.ts  Rebalance solver (the week 7 headline)
+    quorum.ts     Quorum solver — the fixed point, plus the privacy boundary
     extract.ts    LLM confirmation parsing, schema-validated
     auth.ts       Membership guards — the authorization boundary
     trips.ts      Trip and roster reads, all behind requireMembership
@@ -132,17 +145,39 @@ src/
     lodging.ts    Lodging reads; lodging-kinds.ts is its pure, client-safe half
     expenses.ts   Expense reads; toBurdenExpenses maps user -> membership ids
     expense-categories.ts  Categories + icons — PURE, client-safe
+    commitment.ts Pledge reads; quorum.ts is its pure half
+    activities.ts Activity reads + window checks
+    activity-kinds.ts      Statuses, icons, checkWindow — PURE, client-safe
+    messages.ts   Thread reads + writeSystemCard
+    settings.ts   removalImpact — what removing a member actually affects
+    ics.ts        RFC 5545 generation — PURE
+    email.ts      Resend, degraded: a blank key logs and returns, never throws
     overview.ts   The dashboard view model (burden + roster + lodging)
+    balance.ts    The balance screen's view model — PURE
     changes.ts    recentShrink — the standing banner
     money.ts      parseDollarsToCents — the one dollars-to-cents boundary
     invite.ts     Invite codes, member colour assignment
     timezones.ts  IANA options for the trip form
-    format.ts     Money and timezone rendering
+    format.ts     Money and timezone rendering, deadlineStatus, relativeOrTime
     supabase.ts   Auth clients
     __tests__/    Solver and formatting tests
   proxy.ts        Supabase session refresh
+drizzle/
+  0000, 0001      Schema migrations, both applied
+  0002            RLS policies — apply directly, not via db:push
 mockups/          Approved static HTML screens — the visual reference
 ```
+
+### The pure / db seam
+
+Four pairs of modules are split on purpose, and the split is load-bearing:
+`lodging-kinds.ts`, `expense-categories.ts`, `activity-kinds.ts` and
+`quorum.ts` are **pure and client-safe**, while `lodging.ts`,
+`expenses.ts`, `activities.ts` and `commitment.ts` are the halves that query.
+
+A client component importing from the db-backed half pulls `postgres` into the
+browser bundle. Tests, typecheck and lint all pass happily when that happens —
+**only `npm run build` catches it.** This has bitten the project three times.
 
 ## The rules this codebase enforces
 
@@ -172,7 +207,7 @@ Breaking one is a bug even if it typechecks.
 
 ## Build order
 
-Weeks are from the design doc's ten-week plan.
+Weeks are from the design doc's ten-week plan. Everything below is built.
 
 - [x] Week 1 — schema, project scaffold, design tokens
 - [x] Solvers built ahead of schedule: overlap, burden, settle-up, rebalance
@@ -180,32 +215,63 @@ Weeks are from the design doc's ten-week plan.
 - [x] Week 3 — journey CRUD, timezone handling, travel costs
 - [x] Week 4 — overlap solver on the *overview* dashboard; lodging costs
 - [x] Week 5 — expense logging, share assignment
-- [ ] Week 6 — settle-up view
-- [ ] **Week 7 — burden view + rebalancing. Protect this week.**
-- [ ] Week 8 — conditional commitment, deadline countdown
-- [ ] Week 9 — polish, responsive pass *(its confirmation-parsing UI was
-      pulled forward into week 3 and is done)*
-- [ ] Week 10 — testing, deploy, demo
+- [x] Week 6 — settle-up view
+- [x] Week 7 — burden view + rebalancing
+- [x] Week 8 — conditional commitment, deadline countdown
+- [x] Week 9 — polish, responsive pass, `.ics` export, multi-leg paste
+- [x] Week 10 — deploy config, cron, RLS policies
 
-The solvers are already written and tested, so weeks 6 and 7 are UI work
-against known-good math rather than algorithm work. Week 6 in particular:
-`simplifyDebts` already reads the same `ExpenseShare.weight` rows the expenses
-screen now writes, so settle-up is composition over data that exists.
+Plus the two screens PRODUCT.md added on 2026-09-14, which have approved comps
+but no week in the design doc's plan:
 
-Both week-3 carryovers are closed: lodging costs are built at
-`/trips/[tripId]/lodging`, and the presence timeline renders on the overview
-alongside the stat row and cost-per-person card.
+- [x] Activities — propose, RSVP, filter, and a computed warning when something
+      falls outside the everyone-here window
+- [x] Chat — thread, composer, rail, and system cards emitted by real events
 
-**Activities and in-app chat are not in the ten-week plan.** Both were added to
-[PRODUCT.md](PRODUCT.md) on 2026-09-14 and extend the design doc, so their
-stubs read "Planned" rather than claiming a week the plan never assigned them.
+All seven approved comps in `mockups/` are built. See [PLAN.md](PLAN.md) for
+the six phases this was delivered in and the decisions behind each.
 
-One card on the overview deliberately reports less than the comp shows, because
-the data behind it is a later week:
+### The fourth solver
 
-- **Quorum** counts commitment states (`memberships.commitmentState`) rather
-  than the comp's pledge threshold. The `pledges` table is week 8; a fabricated
-  threshold now would be worse than a plainer card.
+`src/lib/quorum.ts` joined `overlap`, `burden` and `rebalance` in week 8. It is
+pure, imports nothing, and has its own test file. Quorum is a **fixed point,
+not a comparison**: `pledgeCount >= threshold` is the obvious implementation
+and it is wrong, because it treats every pledge as already honoured. See the
+header comment there.
+
+## Deploying
+
+```bash
+# 1. Push to a Git remote, then import the repo in Vercel.
+# 2. Set every variable from .env.example in the Vercel dashboard.
+# 3. NEXT_PUBLIC_APP_URL *must* change to the production URL — it is what
+#    invite links are built from, so a stale value sends people to localhost.
+# 4. Apply drizzle/0002_rls_policies.sql (see below).
+```
+
+`vercel.json` registers the deadline sweep at `/api/cron/deadline`, daily at
+15:00 UTC. The route is gated on `CRON_SECRET`, which Vercel sends as
+`Authorization: Bearer <secret>`; a manual run can pass `?secret=` instead.
+**A blank `CRON_SECRET` makes the route refuse rather than run open** — it is
+the one place in the app where degrading gracefully would be wrong.
+
+### Row Level Security
+
+`drizzle/0002_rls_policies.sql` enables RLS on all twelve tables.
+
+Invariant 5 calls RLS "defence in depth, not the guard", and that ordering is
+unchanged: the guard is `requireMembership`. The policies close the PostgREST
+surface Supabase exposes to the `anon` and `authenticated` roles — the surface
+invariant 7 forbids the app from using, and which a leaked browser key would
+otherwise be able to read.
+
+The app is unaffected because it connects as the table owner, which is exempt
+from RLS. Apply the file directly (Supabase SQL editor, or psql against
+`DATABASE_URL`) because `db:push` is broken against this database — see below.
+
+The one policy worth reading is on `pledges`: a member can read **only their
+own** pledge row, which is design doc § 4's privacy rule expressed in the
+database rather than only in `publicQuorumView`.
 
 ## Service setup
 

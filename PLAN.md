@@ -150,124 +150,128 @@ its first `select`, before writing anything, and was deleted. **This is the one
 part of phase 1 that is unverified, and it needs the database back.** Every
 other gate passed.
 
-## Phase 2 — Trip settings and the deadline
+## Phase 2 — Trip settings and the deadline — **DONE**
 
-Phase 1 produces a countdown with nothing behind it unless the deadline is
-editable. Small phase, unblocks the next.
+`settings/{page,actions}.tsx`, `components/SettingsScreen.tsx`,
+`lib/settings.ts`. Organizer-gated through `requireOrganizer`, which
+`src/lib/auth.ts` already had from week 2 and nothing used. `leaveTrip` is the
+deliberate exception — any member may leave.
 
-- `src/app/trips/[tripId]/settings/page.tsx` + `actions.ts` — edit name,
-  destination, dates, IANA zone, decision deadline; regenerate invite code;
-  remove a member; leave trip. Organizer-gated: extend `src/lib/auth.ts` with a
-  `requireOrganizer(tripId)` beside `requireMembership`, rather than checking
-  the role inline in each action.
-- Removing a member must not silently re-divide their expenses — `expenses.ts`
-  already documents this case in `toBurdenExpenses` (a share belonging to
-  someone off the roster is dropped, but their weight still counted when
-  `splitCents` ran). Settings must surface what removal does, not discover it.
-- `TRIP_NAV` in `src/components/nav.ts` is one model feeding sidebar and tab
-  bar. Settings is a header/overflow link, **not** an eighth tab — seven is
-  already the comp's full width on phone.
+- **Removal states its consequences before the click.** The membership cascade
+  takes segments, lodging, pledge and RSVPs. It does *not* touch
+  `expense_shares`, whose `userId` references `users` rather than
+  `memberships` — so their shares survive and the group's shares do not grow
+  to absorb the gap. `removalImpact` reads the real counts.
+- **`transferOrganizer` was added**, because `removeMember` and `leaveTrip`
+  both refuse to leave a trip with no organizer and there was otherwise no way
+  out of that state.
+- **Changing the zone re-anchors the deadline**, because the form posts back
+  the wall-clock reading it displayed. "Decide by 5pm" keeps meaning 5pm where
+  the trip is, so the stored instant moves — and the action says so. Three
+  tests cover the round trip, including the DST fall-back day.
+- Settings is a top-bar link, not an eighth `TRIP_NAV` tab.
 
-**Deliverable:** the organizer can change the deadline the countdown counts to.
+## Phase 3 — Activities — **DONE**
 
----
+`lib/activity-kinds.ts` (PURE, 21 tests), `lib/activities.ts`,
+`activities/{page,actions}.tsx`, and `ActivitiesScreen` / `ActivityControls` /
+`ProposeActivityDialog` covering the comp's four named components.
 
-## Phase 3 — Activities (PRODUCT.md, user-added)
+- **`checkWindow` distinguishes "outside" from "partial" and names which
+  edge**, because the fix differs: start later versus finish earlier.
+- **The warning does not block the save.** An activity outside the window is
+  legitimate to propose; the app makes the fact visible rather than imposing a
+  rule (PRODUCT.md principle 2).
+- An activity with a start but no end is checked as an instant. A date with no
+  time anchors at noon in the destination zone.
+- The strip's day headers step hours and record each new calendar date in the
+  destination zone, not 24-hour blocks — the DST bug a week-3 test already
+  covers for the presence timeline.
+- `not_going` is stored explicitly: "not coming" and "has not answered" are
+  different facts, and the second is who the proposer must chase.
 
-The comp at `mockups/activities.html` names four components in its header:
-`ActivityFilters`, `OverlapStrip`, `ActivityCard`, `ProposeActivityCard`.
+## Phase 4 — Chat and system cards — **DONE**
 
-- `src/lib/activities.ts` — db-backed reads, RSVP tallies.
-- `src/lib/activity-kinds.ts` — **pure, client-safe.** This seam has now bitten
-  twice (`lodging-kinds.ts`, `expense-categories.ts`); the dialog is a client
-  component and importing from the db-backed module pulls `postgres` into the
-  browser bundle. Build it split from the start.
-- The feature that earns the screen: **an activity scheduled outside the
-  full-group overlap window gets a warning**, reusing `lib/overlap.ts`. This is
-  the second payoff of the one data model and the reason Activities is not
-  generic CRUD. The warning carries an icon and text (invariant 6).
-- Place names are **free text**. `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is blank, and
-  the schema already has `placeId`/`placeLat`/`placeLng` nullable, so
-  autocomplete can be layered on later without a migration.
-- Times are UTC in `startsAtUtc`/`endsAtUtc`, rendered through `format.ts` with
-  the trip's zone (invariant 2). Note `react-hooks/purity` — read the clock in a
-  data function, not in JSX.
+`lib/messages.ts`, `chat/{page,actions}.tsx`, `components/ChatScreen.tsx`.
+`format.ts` gained `relativeOrTime`.
 
-**Deliverable:** propose, RSVP, filter; a window warning that is computed.
+- **Both reserved `systemKind` values are now real events**: quorum closing
+  (phase 1's action, rewired to `writeSystemCard`) and a journey change that
+  shrinks the window (week 4's `recordWindowChange`).
+- `writeSystemCard` never throws and de-duplicates by kind within a window —
+  two members pledging seconds apart would otherwise both announce the same
+  event.
+- Only a *material* shrink emits a card. A window that grew is good news
+  nobody needs a card about.
+- System cards have `authorId` null and cannot be posted or deleted by a
+  member. That is what makes the thread a record rather than a feed.
+- Polling, not realtime (design doc § 5 + invariant 7). `router.refresh()`
+  also re-runs `requireMembership`, so access is re-checked every poll.
+- The comp's "Pinned" card is **left out, not stubbed** — no pinning mechanism
+  exists and PLAN.md adds no table.
+- `ComingSoon.tsx` is deleted. All seven approved comps are built.
 
----
+## Phase 5 — Export, multi-leg paste, polish — **DONE**
 
-## Phase 4 — Chat and system cards
+- **`lib/ics.ts` + 29 tests**, and `export/route.ts`. No Google OAuth needed.
+  Exports the overlap window, the reader's *own* legs, the activities and the
+  deadline. The balance screen's Export button is real.
+- Line folding measures UTF-8 **octets**, not characters, and never splits a
+  multi-byte character. `escapeIcsText` escapes the backslash *first*.
+  `icsFilename` strips what would break a `Content-Disposition` header.
+- An event with no end omits `DTEND` rather than inventing a duration.
+- **Multi-leg paste**: one paste now offers every leg as a picker.
+  `extract.ts` already returned them all. Still never a write (invariant 4).
+- **The timeline sort control** is built. A missing value always sorts last
+  rather than as zero — somebody with no cost entered is not the cheapest
+  traveller.
+- `.tabular` audited on every money, time and count value on the new screens.
 
-`mockups/chat.html` names `ChatThread`, `ChatComposer`, `ChatRail`, and on
-phone the rail becomes its own tab via `q-segmented`.
+## Phase 6 — Deploy config, cron, RLS — **DONE (not deployed)**
 
-- `src/lib/messages.ts` — thread reads, paginated on the existing
-  `messages_trip_created_idx`.
-- `messages.systemKind` is already in the schema for `"overlap_shrink"` and
-  `"quorum_met"`. **This is where phases 1 and 3 pay off**: quorum being met and
-  the window shrinking both emit a durable system card. Writing one is
-  best-effort in a try/catch, the same pattern `segment_changes` uses — the
-  user's actual intent already committed.
-- `refType`/`refId` render an inline item card, which is the mechanism behind
-  PRODUCT.md:68's answer to the design doc premise: decisions live in durable
-  structured objects, and chat references them rather than replacing them.
-- Polling, not realtime. "Real-time collaborative editing" is explicitly out of
-  scope (§ 5), and invariant 7 forbids browser-side `supabase.from(...)`, which
-  rules out Supabase Realtime subscriptions for data.
-
-**Deliverable:** a working thread whose system cards are emitted by real events.
-
----
-
-## Phase 5 — Week 9: parsing hardening, export, polish
-
-- **Paste a real confirmation email into a running dev server.** This is the
-  one claim in the project never verified end-to-end, and it has survived three
-  sessions of being called a five-minute check. `extract.ts` must stay unable
-  to write (invariant 4) — verify that property still holds after any change.
-- **Multi-leg paste.** A confirmation with both legs currently saves one at a
-  time and invites a second paste. Make one paste offer both candidates.
-- **`.ics` export** — replaces the disabled Export button and its week-9
-  screen-reader note. A route handler generating an `.ics` download needs **no
-  Google OAuth**, so the blank `GOOGLE_CLIENT_ID` does not block it. Export the
-  overlap window and the member's own segments.
-- **Timeline polish** — the comp's sort control and days/hours scale toggle,
-  deliberately deferred from week 3.
-- **Responsive pass at ~390px**, a primary scene per AGENTS.md. Audit
-  `.tabular` on every money and time value; it is mandatory and easy to miss on
-  new screens.
-- **Email, degraded.** Build `src/lib/email.ts` so a blank `RESEND_API_KEY`
-  logs and returns instead of throwing. Quorum-met and deadline notices then
-  work in-app as system cards today and gain email the moment a key is set.
-
----
-
-## Phase 6 — Week 10: deploy, verify, writeup
-
-- `src/app/api/cron/deadline/route.ts` — the deadline sweep, authorized against
-  the already-set `CRON_SECRET`. Plus `vercel.json` with the schedule.
-- Deploy to Vercel; set env in the dashboard. Remember
-  `NEXT_PUBLIC_APP_URL` drives invite URLs, so it must change for production.
-- **RLS policies.** Invariant 5 calls RLS "defence in depth, not the guard" —
-  the guard is `requireMembership`, which is in place, but the depth should
-  exist before the app is public.
-- Full live-database verification, using the pattern that has now worked four
-  times: a throwaway script under `src/lib/__tests__/` with a non-`.test.ts`
-  extension, run with
-  `npx tsx --tsconfig tsconfig.json --env-file=.env.local <path>`
-  (`--env-file` is required), cleaning up in a `finally` block. Delete it after.
-- **Revoke the unused OpenAI key** in `.env.local`. The docs specify Anthropic
-  and the code uses Anthropic; the key has no reason to exist.
-- Demo script and writeup.
-
-**Also outstanding and not a coding task:** the assignment requires at least
-two interviews with non-classmates, and they are unconducted. Design doc § 8 has
-the guide. Questions 13–15 and 19 validate or kill the headline claim — if cost
-disparity does not come up, the pitch reorders around the overlap engine. This
-is graded work that no amount of code substitutes for.
+- **`api/cron/deadline/route.ts`** — the sweep, gated on `CRON_SECRET`, which
+  was set and read by nothing. A **blank secret makes it refuse rather than run
+  open**: the one place where degrading gracefully would be wrong. The secret
+  comparison is constant-time. Idempotent via a 20-hour dedupe window, so a
+  Vercel retry or a manual demo run cannot double-notify.
+- **`vercel.json`** — daily at 15:00 UTC.
+- **`drizzle/0002_rls_policies.sql`** — RLS on all twelve tables, every policy
+  expressed through one `is_trip_member` helper. The app is unaffected (it
+  connects as the table owner, which is exempt); what this closes is the
+  PostgREST surface a leaked browser key could otherwise read. **The `pledges`
+  policy is the one worth reading**: a member can read only their own row,
+  which puts design doc § 4's privacy rule in the database and not only in
+  `publicQuorumView`.
+- README has a Deploying section, a corrected build order, and an updated
+  layout with the pure/db seam documented.
 
 ---
+
+## What is left, and it is not code
+
+**Nothing in PLAN.md's six phases remains unbuilt.** 283 tests pass, typecheck
+and lint are clean. These items need a working database or a human:
+
+1. **The Supabase project is unreachable.** `ahkegueivjxdvkzcbjtg.supabase.co`
+   does not resolve in DNS and the pooler returns `tenant/user ... not found`.
+   The pooler host itself resolves, so this is the project paused or deleted,
+   not a connection string problem. **Resume or recreate it, then apply
+   `0000`, `0001` and `0002`.** Until then `npm run dev` cannot load a trip.
+2. **Nothing is verified against a live database** since phase 1 began. The
+   pattern that worked four times still applies: a throwaway script under
+   `src/lib/__tests__/` with a non-`.test.ts` extension, run with
+   `npx tsx --tsconfig tsconfig.json --env-file=.env.local <path>`, cleaning up
+   in a `finally` block.
+3. **The real confirmation-email paste has still never been done.** It has now
+   survived four sessions of being called a five-minute check. `extract.ts`
+   must stay unable to write (invariant 4) — verify that after any change.
+4. **Not deployed.** The config is written; `vercel deploy` has not been run.
+   `NEXT_PUBLIC_APP_URL` **must** change for production — it is what invite
+   links are built from.
+5. **The unused OpenAI key in `.env.local` is still unrevoked.**
+6. **Interviews are unconducted.** Two non-classmates, design doc § 8.
+   Questions 13–15 and 19 validate or kill the headline claim. This is graded
+   work that no amount of code substitutes for.
 
 ## Sequencing
 
