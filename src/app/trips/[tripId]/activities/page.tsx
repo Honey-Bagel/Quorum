@@ -1,10 +1,140 @@
-import { Calendar } from "lucide-react";
-import { ComingSoon } from "@/components/ComingSoon";
+/**
+ * Activities — phase 3, ported from mockups/activities.html.
+ *
+ * The comp's header names four components: `ActivityFilters`, `OverlapStrip`,
+ * `ActivityCard` and `ProposeActivityCard`. They live in
+ * `src/components/ActivitiesScreen.tsx`, which owns the filter state those
+ * four share.
+ *
+ * Invariant 2: every instant is converted here, server-side, in the trip's
+ * destination zone. The client components receive strings they only print,
+ * plus epoch numbers for the strip's geometry — which carry no zone at all.
+ *
+ * Invariant 5: `listActivities` runs `requireMembership` itself rather than
+ * trusting the layout.
+ */
 
-export default function ActivitiesPage() {
+import { listActivities } from "@/lib/activities";
+import { activityIconName } from "@/lib/activity-kinds";
+import { getTripContext } from "@/lib/trips";
+import { inZone, money } from "@/lib/format";
+import { ActivitiesScreen, type ActivityView } from "@/components/ActivitiesScreen";
+
+export default async function ActivitiesPage({
+    params,
+}: {
+    params: Promise<{ tripId: string }>;
+}) {
+    const { tripId } = await params;
+
+    const [result, { membership }] = await Promise.all([
+        listActivities(tripId),
+        getTripContext(tripId),
+    ]);
+
+    const { rows, window, range, zone } = result;
+
+    const views: ActivityView[] = rows.map((a) => ({
+        id: a.id,
+        title: a.title,
+        status: a.status,
+        iconName: activityIconName(a.title),
+        // Pre-formatted in the destination zone. "Fri 25 Oct, 7:00pm — 9:00pm"
+        when: a.startsAtUtc
+            ? a.endsAtUtc
+                ? `${inZone(a.startsAtUtc, zone, "EEE d MMM, h:mmaaa")} — ${inZone(
+                      a.endsAtUtc,
+                      zone,
+                      "h:mmaaa",
+                  )}`
+                : inZone(a.startsAtUtc, zone, "EEE d MMM, h:mmaaa")
+            : null,
+        placeName: a.placeName,
+        costLabel: typeof a.estimatedCostCents === "number" ? money(a.estimatedCostCents) : null,
+        proposedByName: a.proposedByName,
+        proposedByMe: a.proposedById === result.viewerUserId,
+        going: a.rsvps
+            .filter((r) => r.state === "going")
+            .map((r) => ({ displayName: r.displayName, colorIndex: r.colorIndex })),
+        goingCount: a.goingCount,
+        undecidedCount: a.undecidedCount,
+        notGoingCount: a.notGoingCount,
+        myRsvp: a.myRsvp,
+        windowFit: a.window.fit,
+        windowReason: a.window.reason,
+        // Epoch ms, for the strip's pin geometry. No zone travels with it.
+        startsAtMs: a.startsAtUtc?.getTime() ?? null,
+        // Seeds the edit dialog, in the trip's zone so the inputs read right.
+        editDate: a.startsAtUtc ? inZone(a.startsAtUtc, zone, "yyyy-MM-dd") : "",
+        editStartTime: a.startsAtUtc ? inZone(a.startsAtUtc, zone, "HH:mm") : "",
+        editEndTime: a.endsAtUtc ? inZone(a.endsAtUtc, zone, "HH:mm") : "",
+        editCost:
+            typeof a.estimatedCostCents === "number"
+                ? (a.estimatedCostCents / 100).toFixed(2)
+                : "",
+    }));
+
     return (
-        <ComingSoon title="Activities" icon={Calendar} week="Planned">
-            Proposals, RSVPs, and a warning when something falls outside the window when everyone is actually there.
-        </ComingSoon>
+        <ActivitiesScreen
+            tripId={tripId}
+            activities={views}
+            viewerIsOrganizer={membership.role === "organizer"}
+            zoneLabel={zone}
+            strip={
+                range
+                    ? {
+                          range,
+                          window: window ? { start: window.start, end: window.end } : null,
+                          // Day boundaries for the axis, computed from real zone
+                          // offsets here rather than a 24-hour modulus on the
+                          // client — the same reason the presence timeline does.
+                          days: dayTicks(range, zone),
+                          windowLabel: window
+                              ? `${inZone(window.start, zone, "EEE h:mmaaa")} — ${inZone(
+                                    window.end,
+                                    zone,
+                                    "EEE h:mmaaa",
+                                )}`
+                              : null,
+                          windowHours: window?.hours ?? null,
+                      }
+                    : null
+            }
+        />
     );
+}
+
+/**
+ * The strip's day headers, as labelled fractions of the rendered range.
+ *
+ * Built from real zone offsets by stepping calendar days in the destination
+ * zone, not by dividing the span into 24-hour blocks. A trip spanning a DST
+ * transition has a 23- or 25-hour day in it, and the modulus approach puts
+ * every tick after it in the wrong place — the same bug a week-3 test covers
+ * for the presence timeline.
+ */
+function dayTicks(
+    range: { start: number; end: number },
+    zone: string,
+): { label: string; fraction: number }[] {
+    const span = range.end - range.start;
+    if (span <= 0) return [];
+
+    const ticks: { label: string; fraction: number }[] = [];
+    const seen = new Set<string>();
+
+    // Step in hours and record each new calendar date as it appears in the
+    // destination zone. Cheap, and immune to however long the local day is.
+    for (let t = range.start; t <= range.end; t += 3_600_000) {
+        const key = inZone(t, zone, "yyyy-MM-dd");
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        ticks.push({
+            label: inZone(t, zone, "EEE d"),
+            fraction: Math.min(1, Math.max(0, (t - range.start) / span)),
+        });
+    }
+
+    return ticks;
 }

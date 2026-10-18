@@ -25,6 +25,8 @@ import { listLodging } from "@/lib/lodging";
 import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
 import { recentShrink, relativeTime } from "@/lib/changes";
 import { loadQuorum } from "@/lib/commitment";
+import { listActivities } from "@/lib/activities";
+import { activityIconName } from "@/lib/activity-kinds";
 import { buildCostModel } from "@/lib/overview";
 import { calendarDayLabel, dateTime, deadlineStatus, inZone, zoneAbbrev } from "@/lib/format";
 import { Avatar } from "@/components/Avatar";
@@ -51,11 +53,13 @@ export default async function TripOverviewPage({
         { journeys },
         { rows: lodgingRows },
         { rows: expenseRows, roster },
+        activityResult,
     ] = await Promise.all([
         getTripContext(tripId),
         listJourneys(tripId),
         listLodging(tripId),
         listExpenses(tripId),
+        listActivities(tripId),
     ]);
 
     const zone = trip.destinationTimezone;
@@ -89,6 +93,31 @@ export default async function TripOverviewPage({
               quorumMet: quorum.model.met,
           }
         : null;
+
+    // Phase 3: the Upcoming card now shows real activities. Soonest first,
+    // and anything without a time sorts last — an undated idea is not
+    // "upcoming", it is just an idea.
+    const upcoming = activityResult.rows
+        .filter((a) => a.status !== "cancelled")
+        .slice()
+        .sort((a, b) => {
+            const at = a.startsAtUtc?.getTime() ?? Number.POSITIVE_INFINITY;
+            const bt = b.startsAtUtc?.getTime() ?? Number.POSITIVE_INFINITY;
+            return at - bt;
+        })
+        .slice(0, 3)
+        .map((a) => ({
+            id: a.id,
+            title: a.title,
+            iconName: activityIconName(a.title),
+            when: a.startsAtUtc ? inZone(a.startsAtUtc, zone, "EEE d MMM, h:mmaaa") : null,
+            going: a.rsvps
+                .filter((r) => r.state === "going")
+                .map((r) => ({ displayName: r.displayName, colorIndex: r.colorIndex })),
+            goingCount: a.goingCount,
+            outsideWindow: a.window.fit === "outside" || a.window.fit === "partial",
+            confirmed: a.status === "confirmed",
+        }));
 
     const organizer = members.find((m) => m.role === "organizer");
     const viewerIsOrganizer = organizer?.userId === user.id;
@@ -207,7 +236,7 @@ export default async function TripOverviewPage({
 
                 <div className="grid gap-6 content-start">
                     <CostPerPersonCard tripId={trip.id} cost={cost} />
-                    <UpcomingCard tripId={trip.id} />
+                    <UpcomingCard tripId={trip.id} activities={upcoming} />
                 </div>
             </div>
 
