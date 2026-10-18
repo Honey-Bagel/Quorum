@@ -47,13 +47,13 @@ export function PresenceTimeline({
                 role="group"
                 aria-label="Presence timeline, scrollable horizontally"
             >
-                <div className="min-w-[540px] pr-1">
+                <div className="min-w-[300px] sm:min-w-[540px] pr-1">
                     {/* Window chip: the duration is text, not a color cue. */}
                     <div className="relative h-9">
                         {band ? (
                             <span
                                 className="absolute top-0 -translate-x-1/2 whitespace-nowrap
-                                           bg-[var(--primary)] text-white text-[13px] font-semibold
+                                           bg-[var(--primary)] text-[var(--on-primary)] text-[13px] font-semibold
                                            px-3 py-1.5 rounded-md tabular"
                                 style={{
                                     left: `calc(${NAME_COL} + (100% - ${NAME_COL}) * ${band.midPct / 100})`,

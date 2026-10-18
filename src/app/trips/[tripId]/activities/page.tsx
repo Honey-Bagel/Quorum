@@ -17,8 +17,10 @@
 import { listActivities } from "@/lib/activities";
 import { activityIconName } from "@/lib/activity-kinds";
 import { getTripContext } from "@/lib/trips";
-import { inZone, money } from "@/lib/format";
+import { inZone, money, zoneAbbrev } from "@/lib/format";
 import { ActivitiesScreen, type ActivityView } from "@/components/ActivitiesScreen";
+
+export const metadata = { title: "Activities" };
 
 export default async function ActivitiesPage({
     params,
@@ -27,7 +29,7 @@ export default async function ActivitiesPage({
 }) {
     const { tripId } = await params;
 
-    const [result, { membership }] = await Promise.all([
+    const [result, { membership, trip }] = await Promise.all([
         listActivities(tripId),
         getTripContext(tripId),
     ]);
@@ -79,7 +81,9 @@ export default async function ActivitiesPage({
             tripId={tripId}
             activities={views}
             viewerIsOrganizer={membership.role === "organizer"}
-            zoneLabel={zone}
+            // "Portland · PST", as the overview timeline labels it — not the
+            // raw IANA name. Read inside the trip, so October reads PDT.
+            zoneLabel={`${trip.destination} · ${zoneAbbrev(window?.start ?? range?.start ?? 0, zone)}`}
             strip={
                 range
                     ? {

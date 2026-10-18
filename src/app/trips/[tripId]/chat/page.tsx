@@ -22,6 +22,8 @@ import { getTripContext } from "@/lib/trips";
 import { inZone, relativeOrTime } from "@/lib/format";
 import { ChatScreen, type ChatMessageView } from "@/components/ChatScreen";
 
+export const metadata = { title: "Chat" };
+
 export default async function ChatPage({
     params,
     searchParams,

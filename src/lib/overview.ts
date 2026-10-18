@@ -12,9 +12,9 @@
  */
 
 import { computeBurden, type BurdenResult, type ExpenseInput, type MemberCostInput } from "./burden";
-import type { JourneyRow } from "./journeys";
-import type { MemberLodging } from "./lodging";
-import { lodgingCentsByMember, lodgingUnreported } from "./lodging";
+import type { JourneyRow } from "./timeline";
+import type { MemberLodging } from "./lodging-kinds";
+import { lodgingCentsByMember, lodgingUnreported } from "./lodging-kinds";
 import type { TripMember } from "./trips";
 
 /* --- Cost ---------------------------------------------------------------- */

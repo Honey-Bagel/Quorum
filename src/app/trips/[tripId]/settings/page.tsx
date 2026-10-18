@@ -26,6 +26,8 @@ import { timezoneOptions } from "@/lib/timezones";
 import { inviteUrl } from "@/lib/invite";
 import { SettingsScreen } from "@/components/SettingsScreen";
 
+export const metadata = { title: "Trip settings" };
+
 export default async function TripSettingsPage({
     params,
 }: {

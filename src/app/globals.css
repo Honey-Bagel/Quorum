@@ -36,7 +36,7 @@
     --color-member-5: #cfe0f2;
     --color-member-6: #f3d7e6;
 
-    --font-sans: "Inter var", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-sans: var(--font-inter), "Inter var", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
     --radius-card: 8px;
 }
@@ -79,955 +79,1152 @@
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
     --shadow-panel: -8px 0 24px rgba(38, 36, 31, 0.06);
     --shadow-modal: 0 24px 64px rgba(38, 36, 31, 0.18);
-}
-
-/* --- Base ---------------------------------------------------------------- */
-
-html {
-    -webkit-text-size-adjust: 100%;
-}
-
-body {
-    background: var(--ground);
-    color: var(--text);
-    font-family: "Inter var", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-}
-
-/* Mandatory on all money and time — DESIGN.md § Typography */
-.tabular {
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
-}
-
-/* --- Focus --------------------------------------------------------------- */
-
-:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-    border-radius: 4px;
-}
-
-.q-skip-link {
-    position: absolute;
-    left: 8px;
-    top: -48px;
-    z-index: 100;
-    padding: 10px 16px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius);
-    font-weight: 600;
-    transition: top 150ms ease-out;
-}
-
-.q-skip-link:focus {
-    top: 8px;
-}
-
-/* --- Layout shell -------------------------------------------------------- */
-
-.q-shell {
-    display: flex;
-    min-height: 100vh;
-}
-
-.q-sidebar {
-    width: var(--sidebar-w);
-    flex: 0 0 var(--sidebar-w);
-    background: var(--sidebar);
-    border-right: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    position: sticky;
-    top: 0;
-    height: 100vh;
-    overflow-y: auto;
-}
-
-.q-main {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-}
-
-.q-topbar {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 14px 32px;
-    border-bottom: 1px solid var(--border);
-    background: var(--ground);
-    position: sticky;
-    top: 0;
-    z-index: 30;
-}
-
-.q-content {
-    padding: 32px;
-    max-width: var(--content-max);
-    width: 100%;
-    flex: 1 1 auto;
-}
-
-/* --- Sidebar pieces ------------------------------------------------------ */
-
-.q-wordmark {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 20px 16px;
-}
-
-.q-wordmark-badge {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
-    background: var(--primary);
-    color: #fff;
-    display: grid;
-    place-items: center;
-    font-size: 20px;
-    font-weight: 700;
-    flex: none;
-}
-
-.q-wordmark-text {
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-}
-
-.q-trip-switcher {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: calc(100% - 32px);
-    margin: 0 16px 16px;
-    padding: 10px 12px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    font-size: 14px;
-    font-weight: 500;
-    text-align: left;
-    transition: border-color 150ms ease-out;
-}
-
-.q-trip-switcher:hover {
-    border-color: var(--border-strong);
-}
-
-.q-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 0 12px;
-}
-
-.q-nav-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 500;
-    transition: background-color 150ms ease-out;
-}
-
-.q-nav-item:hover {
-    background: rgba(38, 36, 31, 0.045);
-}
-
-.q-nav-item[aria-current="page"] {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    color: var(--primary);
-    font-weight: 600;
-    box-shadow: var(--shadow-card);
-    padding: 9px 11px;
-}
-
-.q-nav-label {
-    flex: 1 1 auto;
-}
-
-.q-nav-count {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted);
-}
-
-.q-sidebar-foot {
-    margin-top: auto;
-    padding: 20px;
-}
-
-.q-invite {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 16px;
-    color: var(--primary);
-    font-size: 14px;
-    font-weight: 500;
-}
-
-.q-invite:hover {
-    color: var(--primary-hover);
-    text-decoration: underline;
-}
-
-.q-user-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    margin-top: 20px;
-    padding-top: 20px;
-    border-top: 1px solid var(--border-strong);
-    text-align: left;
-}
-
-/* --- Avatars ------------------------------------------------------------- */
-
-.q-avatar {
-    display: grid;
-    place-items: center;
-    border-radius: 999px;
-    font-weight: 600;
-    color: #26241f;
-    flex: none;
-    letter-spacing: 0.01em;
-    user-select: none;
-}
-
-.q-avatar-xs { width: 24px; height: 24px; font-size: 9px; }
-.q-avatar-sm { width: 28px; height: 28px; font-size: 10px; }
-.q-avatar-md { width: 32px; height: 32px; font-size: 11px; }
-.q-avatar-lg { width: 36px; height: 36px; font-size: 12px; }
-
-.q-avatar-stack {
-    display: flex;
-    align-items: center;
-}
-
-.q-avatar-stack > .q-avatar {
-    margin-left: -6px;
-    box-shadow: 0 0 0 2px var(--surface);
-}
-
-.q-avatar-stack > .q-avatar:first-child {
-    margin-left: 0;
-}
-
-/* --- Cards --------------------------------------------------------------- */
-
-.q-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-card);
-}
-
-.q-card-title {
-    font-size: 16px;
-    font-weight: 600;
-}
-
-.q-stat-label {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-}
-
-.q-stat-figure {
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-}
-
-.q-page-title {
-    font-size: 30px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-}
-
-.q-caption {
-    font-size: 13px;
-    color: var(--text-muted);
-}
-
-.q-th {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-    text-align: left;
-}
-
-/* --- Buttons ------------------------------------------------------------- */
-
-.q-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 16px;
-    border-radius: var(--radius);
-    font-size: 14px;
-    font-weight: 600;
-    white-space: nowrap;
-    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
-}
-
-.q-btn-primary {
-    background: var(--primary);
-    color: #fff;
-}
-
-.q-btn-primary:hover {
-    background: var(--primary-hover);
-}
-
-.q-btn-secondary {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid var(--border-strong);
-}
-
-.q-btn-secondary:hover {
-    background: var(--sidebar);
-}
-
-.q-btn-quiet {
-    color: var(--text-muted);
-}
-
-.q-btn-quiet:hover {
-    color: var(--text);
-    background: rgba(38, 36, 31, 0.045);
-}
-
-.q-btn-danger {
-    background: var(--surface);
-    color: var(--danger);
-    border: 1px solid var(--border-strong);
-}
-
-.q-btn-danger:hover {
-    background: #fdf1f0;
-    border-color: #e9c4c1;
-}
-
-/* --- Pills, chips, toggles ---------------------------------------------- */
-
-.q-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text);
-    white-space: nowrap;
-    transition: border-color 150ms ease-out, background-color 150ms ease-out;
-}
-
-.q-pill:hover {
-    border-color: var(--border-strong);
-}
-
-.q-pill[aria-pressed="true"],
-.q-pill.is-active {
-    background: var(--primary-tint);
-    border-color: #cbdcc5;
-    color: var(--primary);
-    font-weight: 600;
-}
-
-.q-pill-count {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-muted);
-}
-
-.q-pill[aria-pressed="true"] .q-pill-count {
-    color: var(--primary);
-}
-
-.q-segmented {
-    display: inline-flex;
-    padding: 3px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-}
-
-.q-segmented-btn {
-    padding: 7px 16px;
-    border-radius: 6px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text-muted);
-    transition: background-color 150ms ease-out, color 150ms ease-out;
-}
-
-/* Toggle buttons use aria-pressed; tabs use aria-selected. Both read active. */
-.q-segmented-btn[aria-pressed="true"],
-.q-segmented-btn[aria-selected="true"] {
-    background: var(--primary-tint);
-    color: var(--primary);
-    font-weight: 600;
-}
-
-.q-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 1.5;
-    white-space: nowrap;
-}
-
-.q-tag-parsed {
-    background: var(--primary-tint);
-    color: var(--primary);
-}
-
-.q-tag-neutral {
-    background: var(--sidebar);
-    /* Darker than --text-muted: this tag renders at 11px, and it is the sole
-       carrier of the "excluded" state, so it must clear AA on its own. */
-    color: #5d5a51;
-}
-
-.q-tag-warning {
-    background: var(--warning-tint);
-    color: var(--warning);
-    border: 1px solid #ecd9a8;
-}
-
-/* --- Banners ------------------------------------------------------------- */
-
-.q-banner-warning {
-    display: flex;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: 14px;
-    padding: 16px 20px;
-    background: var(--warning-tint);
-    border: 1px solid #ecd9a8;
-    border-left: 4px solid var(--warning);
-    border-radius: var(--radius);
-}
-
-.q-banner-info {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 16px 20px;
-    background: var(--primary-tint);
-    border: 1px solid #cbdcc5;
-    border-radius: var(--radius);
-    color: var(--text);
-}
-
-.q-banner-danger {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 16px 20px;
-    background: #fdf1f0;
-    border: 1px solid #e9c4c1;
-    border-left: 4px solid var(--danger);
-    border-radius: var(--radius);
-}
-
-.q-system-card {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 14px 16px;
-    background: var(--primary-tint);
-    border: 1px solid #cbdcc5;
-    border-radius: var(--radius);
-}
-
-/* --- Tables -------------------------------------------------------------- */
-
-.q-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-
-.q-table th,
-.q-table td {
-    padding: 14px 16px;
-    vertical-align: middle;
-}
-
-/* Row-header cells carry data, not column labels — keep them left-aligned. */
-.q-table tbody th {
-    text-align: left;
-}
-
-.q-table tbody tr {
-    border-top: 1px solid var(--border);
-    transition: background-color 150ms ease-out;
-}
-
-.q-table tbody tr:hover {
-    background: #fbfaf7;
-}
-
-/* Hover row actions — hidden until hover/focus, always reachable by keyboard */
-.q-row-actions {
-    opacity: 0;
-    transition: opacity 150ms ease-out;
-}
-
-.q-table tbody tr:hover .q-row-actions,
-.q-row-actions:focus-within {
-    opacity: 1;
-}
-
-/* --- Burden bar ---------------------------------------------------------- */
-
-.q-burden-track {
-    display: flex;
-    height: 22px;
-    border-radius: 4px;
-    overflow: hidden;
-    background: #f4f2ec;
-    /* Bars animate width on load once — DESIGN.md § Motion.
-       The animation lives on the track so the segments inside stay
-       contiguous while it plays. */
-    transform-origin: left center;
-    animation: q-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    /* No `transition: width` here. The rebalance slider rewrites these widths
-       on every drag frame, and transitioning width thrashes layout across all
-       rows at once — the same reason .q-burden-seg has no transition. The
-       slider updates read as continuous because the drag itself is. */
-}
-
-.q-burden-seg {
-    height: 100%;
-    /* Percentage widths on flex children must not shrink, or the stacked
-       segments collapse away from each other. */
-    flex: none;
-    /* No transition here on purpose: the parent track already animates, and
-       transitioning 18 nested widths in step was measurable layout thrash. */
-}
-
-.q-burden-travel  { background: var(--burden-travel); }
-.q-burden-lodging { background: var(--burden-lodging); }
-.q-burden-shared  { background: var(--burden-shared); }
-
-.q-legend-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 999px;
-    flex: none;
-}
-
-/* Dashed average line across the chart */
-.q-average-line {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 0;
-    border-left: 1px dashed #a9a598;
-    pointer-events: none;
-}
-
-/* --- Presence timeline --------------------------------------------------- */
-/* FIX APPLIED: member bars are solid --primary; only the overlap band is the
-   pale tint. The comp rendered both pale, which weakened the band. */
-
-.q-timeline-bar {
-    position: absolute;
-    top: 50%;
-    transform: translateY(-50%);
-    height: 16px;
-    border-radius: 999px;
-    background: var(--primary);
-    animation: q-grow 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.q-overlap-band {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: var(--primary-tint);
-    border-left: 1px solid #cbdcc5;
-    border-right: 1px solid #cbdcc5;
-    pointer-events: none;
-}
-
-.q-day-rule {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 0;
-    border-left: 1px solid var(--border);
-    pointer-events: none;
-}
-
-@keyframes q-grow {
-    from { transform: scaleX(0); }
-    to   { transform: scaleX(1); }
-}
-
-.q-timeline-bar { transform-origin: left center; }
-
-/* --- Range input (rebalance slider) -------------------------------------- */
-
-.q-range {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 100%;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--border);
-    outline-offset: 6px;
-}
-
-.q-range::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 26px;
-    height: 26px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 3px solid var(--primary);
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(38, 36, 31, 0.2);
-    transition: transform 150ms ease-out;
-}
-
-.q-range::-webkit-slider-thumb:hover {
-    transform: scale(1.08);
-}
-
-.q-range::-moz-range-thumb {
-    width: 20px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 3px solid var(--primary);
-    cursor: pointer;
-    box-shadow: 0 1px 3px rgba(38, 36, 31, 0.2);
-}
-
-/* --- Inputs -------------------------------------------------------------- */
-
-.q-input {
-    width: 100%;
-    padding: 10px 12px;
-    background: var(--surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    font-size: 14px;
-    color: var(--text);
-    transition: border-color 150ms ease-out;
-}
-
-.q-input:hover {
-    border-color: #c7c1b2;
-}
-
-.q-label {
-    display: block;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text);
-}
-
-.q-hint {
-    display: block;
-    font-size: 13px;
-    color: var(--text-muted);
-    margin-top: 4px;
-}
-
-/* Errors always pair the colour with an icon and text — invariant 6. */
-.q-form-error {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--danger);
-}
-
-.q-input-error {
-    border-color: #e9c4c1;
-    background: #fffcfc;
-}
-
-.q-input-warning {
-    border-color: #d9a441;
-    background: #fffdf6;
-}
-
-.q-search {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 9px 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    color: var(--text-muted);
-    min-width: 0;
-}
-
-.q-search input {
-    border: 0;
-    outline: 0;
-    background: transparent;
-    width: 100%;
-    font-size: 14px;
-    color: var(--text);
-}
-
-.q-search input::placeholder {
-    color: var(--text-muted);
-}
-
-/* --- Chat ---------------------------------------------------------------- */
-
-.q-bubble {
-    display: inline-block;
-    max-width: min(560px, 100%);
-    padding: 10px 14px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    border-top-left-radius: 4px;
-    font-size: 14px;
-}
-
-/* --- Side panel / modal -------------------------------------------------- */
-
-.q-panel {
-    width: var(--panel-w);
-    flex: 0 0 var(--panel-w);
-    background: var(--surface);
-    border-left: 1px solid var(--border);
-    box-shadow: var(--shadow-panel);
-    height: 100vh;
-    position: sticky;
-    top: 0;
-    overflow-y: auto;
-    animation: q-panel-in 200ms ease-out both;
-}
-
-@keyframes q-panel-in {
-    from { transform: translateX(16px); opacity: 0; }
-    to   { transform: translateX(0);    opacity: 1; }
-}
-
-.q-scrim {
-    position: fixed;
-    inset: 0;
-    background: rgba(38, 36, 31, 0.42);
-    z-index: 60;
-    display: grid;
-    place-items: center;
-    padding: 24px;
-    animation: q-fade-in 200ms ease-out both;
-}
-
-.q-modal {
-    background: var(--surface);
-    border-radius: 12px;
-    box-shadow: var(--shadow-modal);
-    width: 100%;
-    max-width: 928px;
-    max-height: calc(100vh - 48px);
-    display: flex;
-    flex-direction: column;
-    animation: q-modal-in 200ms ease-out both;
-}
-
-@keyframes q-fade-in {
-    from { opacity: 0; }
-    to   { opacity: 1; }
-}
-
-@keyframes q-modal-in {
-    from { opacity: 0; transform: translateY(8px) scale(0.99); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.q-dashed {
-    border: 1px dashed var(--border-strong);
-    border-radius: var(--radius);
-    background: transparent;
-}
-
-/* --- Bottom tab bar (phone) --------------------------------------------- */
-
-.q-tabbar {
-    display: none;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 50;
-    background: var(--sidebar);
-    border-top: 1px solid var(--border-strong);
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
-}
-
-.q-tabbar-item {
-    flex: 1 1 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 3px;
-    padding: 6px 2px;
-    border-radius: 6px;
-    font-size: 10px;
-    font-weight: 600;
-    color: var(--text-muted);
-    position: relative;
-}
-
-.q-tabbar-item[aria-current="page"] {
-    color: var(--primary);
-    background: var(--primary-tint);
-}
-
-.q-tabbar-badge {
-    position: absolute;
-    top: 2px;
-    right: 50%;
-    transform: translateX(18px);
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    border-radius: 999px;
-    background: var(--primary);
-    color: #fff;
-    font-size: 9px;
-    font-weight: 700;
-    display: grid;
-    place-items: center;
-}
-
-/* --- Responsive ---------------------------------------------------------- */
-
-/* Tables become stacked cards, one per row, figure right-aligned */
-.q-stacked-card {
-    display: none;
-}
 
-@media (max-width: 1100px) {
-    .q-panel {
-        position: fixed;
-        right: 0;
-        top: 0;
-        z-index: 70;
-        max-width: 100vw;
+    /* Supporting tones. Named so the app-only dark theme below can redefine
+       every colour in one place instead of chasing literals. */
+    --on-primary:     #ffffff;
+    --primary-line:   #cbdcc5;
+    --hover:          rgba(38, 36, 31, 0.045);
+    --row-hover:      #fbfaf7;
+    --border-hover:   #c7c1b2;
+    --text-tag:       #5d5a51;
+    --track:          #f4f2ec;
+    --average-line:   #a9a598;
+    --warning-line:   #ecd9a8;
+    --warning-border: #d9a441;
+    --warning-field:  #fffdf6;
+    --danger-tint:    #fdf1f0;
+    --danger-line:    #e9c4c1;
+    --danger-field:   #fffcfc;
+    --skeleton-a:     #efece4;
+    --skeleton-b:     #f6f4ef;
+}
+
+/* --- App-only dark theme ---------------------------------------------------
+   Follows the OS. Scoped to .q-app, the wrapper on signed-in screens, so the
+   landing, sign-in and invite pages keep the light marketing world. Warm
+   charcoal rather than fintech black; the forest green lifts so it stays
+   legible as text, and buttons on it switch to dark ink (--on-primary).
+   Member pastels are unchanged: avatars keep their dark initials. */
+
+@media (prefers-color-scheme: dark) {
+    .q-app {
+        color-scheme: dark;
+
+        --ground:        #191815;
+        --surface:       #22201c;
+        --sidebar:       #1e1d19;
+        --text:          #ece8df;
+        --text-muted:    #a9a397;
+        --border:        #34312b;
+        --border-strong: #4a463d;
+        --primary:       #8fbd7c;
+        --primary-hover: #a6cc95;
+        --primary-tint:  #26331f;
+        --warning:       #e6b866;
+        --warning-tint:  #33291a;
+        --danger:        #f2948a;
+        --success:       #9fcb7e;
+
+        /* Bright to dim on dark, so travel still reads as the heaviest cost. */
+        --burden-travel:  #cfe8c1;
+        --burden-lodging: #729a62;
+        --burden-shared:  #3b5434;
+
+        --on-primary:     #10190c;
+        --brand-ink:      #8fbd7c;
+        --primary-line:   #3a4d32;
+        --hover:          rgba(236, 232, 223, 0.06);
+        --row-hover:      #262420;
+        --border-hover:   #5a554b;
+        --text-tag:       #c4bfb3;
+        --track:          #2b2924;
+        --average-line:   #7c776b;
+        --warning-line:   #5a4a2a;
+        --warning-border: #a07a33;
+        --warning-field:  #2a2418;
+        --danger-tint:    #36201d;
+        --danger-line:    #5e3530;
+        --danger-field:   #2a1d1b;
+        --skeleton-a:     #2a2824;
+        --skeleton-b:     #33302b;
+        --shadow-card:    0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-panel:   -8px 0 24px rgba(0, 0, 0, 0.35);
+        --shadow-modal:   0 24px 64px rgba(0, 0, 0, 0.5);
+
+        background: var(--ground);
+        color: var(--text);
+    }
+
+    /* Overscroll and the area behind the shell match the theme. */
+    body:has(.q-app) {
+        background: #191815;
     }
 }
 
-@media (max-width: 900px) {
-    .q-sidebar {
-        display: none;
+/* --- Base ----------------------------------------------------------------
+   Layered so Tailwind utilities, which live in @layer utilities, can override
+   these and the component classes below. Unlayered CSS beats every layer,
+   which silently defeated utilities like p-0 and hidden on q-* elements. */
+
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
     }
 
-    .q-tabbar {
+    body {
+        background: var(--ground);
+        color: var(--text);
+        font-family: var(--font-inter), "Inter var", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--primary);
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+
+    /* Browser surfaces carry the palette too, not the platform's blue. */
+    ::selection {
+        background: var(--primary-tint);
+        color: var(--text);
+    }
+
+    input,
+    textarea {
+        caret-color: var(--primary);
+    }
+}
+
+/* --- Components ---------------------------------------------------------- */
+
+@layer components {
+    /* Mandatory on all money and time — DESIGN.md § Typography */
+    .tabular {
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum" 1;
+    }
+
+    .q-skip-link {
+        position: absolute;
+        left: 8px;
+        top: -48px;
+        z-index: 100;
+        padding: 10px 16px;
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius);
+        font-weight: 600;
+        transition: top 150ms ease-out;
+    }
+
+    .q-skip-link:focus {
+        top: 8px;
+    }
+
+    /* --- Layout shell -------------------------------------------------------- */
+
+    .q-shell {
         display: flex;
+        min-height: 100vh;
+        min-height: 100dvh;
+    }
+
+    .q-sidebar {
+        width: var(--sidebar-w);
+        flex: 0 0 var(--sidebar-w);
+        background: var(--sidebar);
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        height: 100dvh;
+        overflow-y: auto;
+    }
+
+    .q-main {
+        flex: 1 1 auto;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
     }
 
     .q-topbar {
-        padding: 12px 16px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        padding: 14px 32px;
+        border-bottom: 1px solid var(--border);
+        background: var(--ground);
+        position: sticky;
+        top: 0;
+        z-index: 30;
     }
 
     .q-content {
-        padding: 20px 16px 96px;
+        padding: 32px;
+        max-width: var(--content-max);
+        width: 100%;
+        flex: 1 1 auto;
     }
 
-    .q-panel {
-        width: 100vw;
-        flex-basis: 100vw;
-        border-left: 0;
+    /* --- Sidebar pieces ------------------------------------------------------ */
+
+    .q-wordmark {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 20px 20px 16px;
     }
 
-    /* Table → stacked cards */
-    .q-responsive-table table {
-        display: none;
+    .q-wordmark-badge {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: var(--primary);
+        color: var(--on-primary);
+        display: grid;
+        place-items: center;
+        font-size: 20px;
+        font-weight: 700;
+        flex: none;
     }
 
-    .q-stacked-card {
-        display: block;
+    .q-wordmark-text {
+        font-size: 21px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
     }
-}
 
-@media (max-width: 480px) {
-    .q-page-title {
-        font-size: 24px;
+    .q-trip-switcher {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: calc(100% - 32px);
+        margin: 0 16px 16px;
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+        transition: border-color 150ms ease-out;
+    }
+
+    .q-trip-switcher:hover {
+        border-color: var(--border-strong);
+    }
+
+    .q-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 0 12px;
+    }
+
+    .q-nav-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: var(--radius);
+        color: var(--text);
+        font-size: 14px;
+        font-weight: 500;
+        transition: background-color 150ms ease-out;
+    }
+
+    .q-nav-item:hover {
+        background: var(--hover);
+    }
+
+    .q-nav-item[aria-current="page"] {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        color: var(--primary);
+        font-weight: 600;
+        box-shadow: var(--shadow-card);
+        padding: 9px 11px;
+    }
+
+    .q-nav-label {
+        flex: 1 1 auto;
+    }
+
+    .q-nav-count {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+    .q-sidebar-foot {
+        margin-top: auto;
+        padding: 20px;
+    }
+
+    .q-invite {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 16px;
+        color: var(--primary);
+        font-size: 14px;
+        font-weight: 500;
+    }
+
+    .q-invite:hover {
+        color: var(--primary-hover);
+        text-decoration: underline;
+    }
+
+    .q-user-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        margin-top: 20px;
+        padding-top: 20px;
+        border-top: 1px solid var(--border-strong);
+        text-align: left;
+    }
+
+    /* --- Avatars ------------------------------------------------------------- */
+
+    .q-avatar {
+        display: grid;
+        place-items: center;
+        border-radius: 999px;
+        font-weight: 600;
+        color: #26241f;
+        flex: none;
+        letter-spacing: 0.01em;
+        user-select: none;
+    }
+
+    .q-avatar-xs { width: 24px; height: 24px; font-size: 9px; }
+    .q-avatar-sm { width: 28px; height: 28px; font-size: 10px; }
+    .q-avatar-md { width: 32px; height: 32px; font-size: 11px; }
+    .q-avatar-lg { width: 36px; height: 36px; font-size: 12px; }
+
+    .q-avatar-stack {
+        display: flex;
+        align-items: center;
+    }
+
+    /* -3px, not more: a deeper overlap hid the second initial ("SC" for SO). */
+    .q-avatar-stack > .q-avatar {
+        margin-left: -3px;
+        box-shadow: 0 0 0 2px var(--surface);
+    }
+
+    .q-avatar-stack > .q-avatar:first-child {
+        margin-left: 0;
+    }
+
+    /* --- Cards --------------------------------------------------------------- */
+
+    .q-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-card);
+    }
+
+    .q-card-title {
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .q-stat-label {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
     }
 
     .q-stat-figure {
-        font-size: 26px;
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
     }
 
-    .q-content {
-        padding: 16px 14px 96px;
-    }
-}
-
-/* --- Motion preferences -------------------------------------------------- */
-
-@media (prefers-reduced-motion: reduce) {
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.001ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.001ms !important;
-        scroll-behavior: auto !important;
+    .q-page-title {
+        font-size: 30px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
     }
 
-    .q-timeline-bar,
+    .q-caption {
+        font-size: 13px;
+        color: var(--text-muted);
+    }
+
+    .q-th {
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--text-muted);
+        text-align: left;
+    }
+
+    /* --- Buttons ------------------------------------------------------------- */
+
+    .q-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 10px 16px;
+        border-radius: var(--radius);
+        font-size: 14px;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+    }
+
+    .q-btn-primary {
+        background: var(--primary);
+        color: var(--on-primary);
+    }
+
+    .q-btn-primary:hover {
+        background: var(--primary-hover);
+    }
+
+    .q-btn-secondary {
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+    }
+
+    .q-btn-secondary:hover {
+        background: var(--sidebar);
+    }
+
+    .q-btn-quiet {
+        color: var(--text-muted);
+    }
+
+    .q-btn-quiet:hover {
+        color: var(--text);
+        background: var(--hover);
+    }
+
+    .q-btn-danger {
+        background: var(--surface);
+        color: var(--danger);
+        border: 1px solid var(--border-strong);
+    }
+
+    .q-btn-danger:hover {
+        background: var(--danger-tint);
+        border-color: var(--danger-line);
+    }
+
+    /* --- Pills, chips, toggles ---------------------------------------------- */
+
+    .q-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text);
+        white-space: nowrap;
+        transition: border-color 150ms ease-out, background-color 150ms ease-out;
+    }
+
+    .q-pill:hover {
+        border-color: var(--border-strong);
+    }
+
+    .q-pill[aria-pressed="true"],
+    .q-pill.is-active {
+        background: var(--primary-tint);
+        border-color: var(--primary-line);
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    .q-pill-count {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+    .q-pill[aria-pressed="true"] .q-pill-count {
+        color: var(--primary);
+    }
+
+    .q-segmented {
+        display: inline-flex;
+        padding: 3px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+    }
+
+    .q-segmented-btn {
+        padding: 7px 16px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted);
+        transition: background-color 150ms ease-out, color 150ms ease-out;
+    }
+
+    /* Toggle buttons use aria-pressed; tabs use aria-selected. Both read active. */
+    .q-segmented-btn[aria-pressed="true"],
+    .q-segmented-btn[aria-selected="true"] {
+        background: var(--primary-tint);
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    .q-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+    }
+
+    .q-tag-parsed {
+        background: var(--primary-tint);
+        color: var(--primary);
+    }
+
+    .q-tag-neutral {
+        background: var(--sidebar);
+        /* Darker than --text-muted: this tag renders at 11px, and it is the sole
+           carrier of the "excluded" state, so it must clear AA on its own. */
+        color: var(--text-tag);
+    }
+
+    .q-tag-warning {
+        background: var(--warning-tint);
+        color: var(--warning);
+        border: 1px solid var(--warning-line);
+    }
+
+    /* --- Banners ------------------------------------------------------------- */
+
+    .q-banner-warning {
+        display: flex;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 14px;
+        padding: 16px 20px;
+        background: var(--warning-tint);
+        border: 1px solid var(--warning-line);
+        border-left: 4px solid var(--warning);
+        border-radius: var(--radius);
+    }
+
+    .q-banner-info {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 16px 20px;
+        background: var(--primary-tint);
+        border: 1px solid var(--primary-line);
+        border-radius: var(--radius);
+        color: var(--text);
+    }
+
+    .q-banner-danger {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 16px 20px;
+        background: var(--danger-tint);
+        border: 1px solid var(--danger-line);
+        border-left: 4px solid var(--danger);
+        border-radius: var(--radius);
+    }
+
+    .q-system-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        background: var(--primary-tint);
+        border: 1px solid var(--primary-line);
+        border-radius: var(--radius);
+    }
+
+    /* --- Tables -------------------------------------------------------------- */
+
+    .q-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .q-table th,
+    .q-table td {
+        padding: 14px 16px;
+        vertical-align: middle;
+    }
+
+    /* Row-header cells carry data, not column labels — keep them left-aligned. */
+    .q-table tbody th {
+        text-align: left;
+    }
+
+    .q-table tbody tr {
+        border-top: 1px solid var(--border);
+        transition: background-color 150ms ease-out;
+    }
+
+    .q-table tbody tr:hover {
+        background: var(--row-hover);
+    }
+
+    /* Hover row actions — hidden until hover/focus, always reachable by keyboard */
+    .q-row-actions {
+        opacity: 0;
+        transition: opacity 150ms ease-out;
+    }
+
+    .q-table tbody tr:hover .q-row-actions,
+    .q-row-actions:focus-within {
+        opacity: 1;
+    }
+
+    /* --- Burden bar ---------------------------------------------------------- */
+
     .q-burden-track {
-        transform: none !important;
+        display: flex;
+        height: 22px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: var(--track);
+        /* Bars animate width on load once — DESIGN.md § Motion.
+           The animation lives on the track so the segments inside stay
+           contiguous while it plays. */
+        transform-origin: left center;
+        animation: q-grow 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+        /* No `transition: width` here. The rebalance slider rewrites these widths
+           on every drag frame, and transitioning width thrashes layout across all
+           rows at once — the same reason .q-burden-seg has no transition. The
+           slider updates read as continuous because the drag itself is. */
     }
-}
 
-/* --- Print / screen-reader utility --------------------------------------- */
+    .q-burden-seg {
+        height: 100%;
+        /* Percentage widths on flex children must not shrink, or the stacked
+           segments collapse away from each other. */
+        flex: none;
+        /* No transition here on purpose: the parent track already animates, and
+           transitioning 18 nested widths in step was measurable layout thrash. */
+    }
 
-.q-sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+    .q-burden-travel  { background: var(--burden-travel); }
+    .q-burden-lodging { background: var(--burden-lodging); }
+    .q-burden-shared  { background: var(--burden-shared); }
+
+    .q-legend-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        flex: none;
+    }
+
+    /* Dashed average line across the chart */
+    .q-average-line {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        border-left: 1px dashed var(--average-line);
+        pointer-events: none;
+    }
+
+    /* --- Presence timeline --------------------------------------------------- */
+    /* FIX APPLIED: member bars are solid --primary; only the overlap band is the
+       pale tint. The comp rendered both pale, which weakened the band. */
+
+    /* Centred with `top`, not `translateY(-50%)`: the grow animation owns
+       `transform`, and its scaleX keyframes replaced the translate, leaving
+       every bar half its height below its row. */
+    .q-timeline-bar {
+        position: absolute;
+        top: calc(50% - 8px);
+        height: 16px;
+        border-radius: 999px;
+        background: var(--primary);
+        animation: q-grow 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .q-overlap-band {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: var(--primary-tint);
+        border-left: 1px solid var(--primary-line);
+        border-right: 1px solid var(--primary-line);
+        pointer-events: none;
+    }
+
+    .q-day-rule {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 0;
+        border-left: 1px solid var(--border);
+        pointer-events: none;
+    }
+
+    @keyframes q-grow {
+        from { transform: scaleX(0); }
+        to   { transform: scaleX(1); }
+    }
+
+    .q-timeline-bar { transform-origin: left center; }
+
+    /* --- Range input (rebalance slider) -------------------------------------- */
+
+    .q-range {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--border);
+        outline-offset: 6px;
+    }
+
+    .q-range::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 3px solid var(--primary);
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgba(38, 36, 31, 0.2);
+        transition: transform 150ms ease-out;
+    }
+
+    .q-range::-webkit-slider-thumb:hover {
+        transform: scale(1.08);
+    }
+
+    .q-range::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 3px solid var(--primary);
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgba(38, 36, 31, 0.2);
+    }
+
+    /* --- Inputs -------------------------------------------------------------- */
+
+    .q-input {
+        width: 100%;
+        padding: 10px 12px;
+        background: var(--surface);
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        font-size: 14px;
+        color: var(--text);
+        transition: border-color 150ms ease-out;
+    }
+
+    .q-input:hover {
+        border-color: var(--border-hover);
+    }
+
+    .q-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .q-hint {
+        display: block;
+        font-size: 13px;
+        color: var(--text-muted);
+        margin-top: 4px;
+    }
+
+    /* Errors always pair the colour with an icon and text — invariant 6. */
+    .q-form-error {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--danger);
+    }
+
+    .q-input-error {
+        border-color: var(--danger-line);
+        background: var(--danger-field);
+    }
+
+    .q-input-warning {
+        border-color: var(--warning-border);
+        background: var(--warning-field);
+    }
+
+    .q-search {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        color: var(--text-muted);
+        min-width: 0;
+    }
+
+    .q-search input {
+        border: 0;
+        outline: 0;
+        background: transparent;
+        width: 100%;
+        font-size: 14px;
+        color: var(--text);
+    }
+
+    .q-search input::placeholder {
+        color: var(--text-muted);
+    }
+
+    /* --- Chat ---------------------------------------------------------------- */
+
+    .q-bubble {
+        display: inline-block;
+        max-width: min(560px, 100%);
+        padding: 10px 14px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        border-top-left-radius: 4px;
+        font-size: 14px;
+    }
+
+    /* --- Side panel / modal -------------------------------------------------- */
+
+    .q-panel {
+        width: var(--panel-w);
+        flex: 0 0 var(--panel-w);
+        background: var(--surface);
+        border-left: 1px solid var(--border);
+        box-shadow: var(--shadow-panel);
+        /* dvh: on iOS Safari 100vh runs under the toolbar and hid the
+           panel's submit button. vh stays as the fallback. */
+        height: 100vh;
+        height: 100dvh;
+        position: sticky;
+        top: 0;
+        overflow-y: auto;
+        animation: q-panel-in 200ms ease-out both;
+    }
+
+    @keyframes q-panel-in {
+        from { transform: translateX(16px); opacity: 0; }
+        to   { transform: translateX(0);    opacity: 1; }
+    }
+
+    .q-scrim {
+        position: fixed;
+        inset: 0;
+        background: rgba(38, 36, 31, 0.42);
+        z-index: 60;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        animation: q-fade-in 200ms ease-out both;
+    }
+
+    .q-modal {
+        background: var(--surface);
+        border-radius: 12px;
+        box-shadow: var(--shadow-modal);
+        width: 100%;
+        max-width: 928px;
+        max-height: calc(100vh - 48px);
+        max-height: calc(100dvh - 48px);
+        display: flex;
+        flex-direction: column;
+        animation: q-modal-in 200ms ease-out both;
+    }
+
+    @keyframes q-fade-in {
+        from { opacity: 0; }
+        to   { opacity: 1; }
+    }
+
+    @keyframes q-modal-in {
+        from { opacity: 0; transform: translateY(8px) scale(0.99); }
+        to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* Loading placeholders. A slow sheen, not a pulse: the shape is the
+       information, so it stays fully visible while it moves. */
+    .q-skeleton {
+        border-radius: 6px;
+        background: linear-gradient(90deg, var(--skeleton-a) 0%, var(--skeleton-b) 45%, var(--skeleton-a) 90%) 0 0 / 250% 100%;
+        animation: q-sheen 1.6s ease-in-out infinite;
+    }
+
+    @keyframes q-sheen {
+        from { background-position: 100% 0; }
+        to   { background-position: -150% 0; }
+    }
+
+    .q-dashed {
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius);
+        background: transparent;
+    }
+
+    /* --- Bottom tab bar (phone) --------------------------------------------- */
+
+    .q-tabbar {
+        display: none;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 50;
+        background: var(--sidebar);
+        border-top: 1px solid var(--border-strong);
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    }
+
+    .q-tabbar-item {
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        padding: 6px 2px;
+        border-radius: 6px;
+        font-size: 10px;
+        font-weight: 600;
+        color: var(--text-muted);
+        position: relative;
+    }
+
+    .q-tabbar-item[aria-current="page"] {
+        color: var(--primary);
+        background: var(--primary-tint);
+    }
+
+    .q-tabbar-badge {
+        position: absolute;
+        top: 2px;
+        right: 50%;
+        transform: translateX(18px);
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font-size: 9px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+    }
+
+    /* --- Marketing tier ------------------------------------------------------
+       Signed-out pages only (landing, sign-in, invite, 404). The app's type
+       scale tops out at the 30px page title and is unchanged; a landing hero
+       needs a display size the app never uses. */
+
+    .q-display {
+        font-size: 56px;
+        font-weight: 650;
+        line-height: 1.04;
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+    }
+
+    .q-section-title {
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+        text-wrap: balance;
+    }
+
+    .q-lead {
+        font-size: 18px;
+        line-height: 1.55;
+        color: var(--text-muted);
+        text-wrap: pretty;
+    }
+
+    @media (max-width: 640px) {
+        .q-display {
+            font-size: 40px;
+        }
+
+        .q-section-title {
+            font-size: 26px;
+        }
+
+        .q-lead {
+            font-size: 16px;
+        }
+    }
+
+    /* Demonstration motion — marketing only, and only where it shows a
+       computation happening. Rows settle once on load, like an arrivals board
+       finishing its update; a value the toggle changed flips in place. Both
+       start from an already-legible state and run once. */
+
+    .q-settle {
+        animation: q-settle 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation-delay: calc(var(--i, 0) * 50ms + 100ms);
+    }
+
+    @keyframes q-settle {
+        from { opacity: 0.35; transform: translateY(6px); }
+        to   { opacity: 1;    transform: none; }
+    }
+
+    .q-flip {
+        display: inline-block;
+        transform-origin: 50% 70%;
+        animation: q-flip 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes q-flip {
+        from { opacity: 0.2; transform: perspective(240px) rotateX(-75deg); }
+        to   { opacity: 1;   transform: none; }
+    }
+
+    /* The hero board's window band. clip-path, not width: it animates on the
+       compositor, and the band reads as the window being cut, not resized. */
+    .q-board-band {
+        transition: clip-path 520ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* --- Responsive ---------------------------------------------------------- */
+
+    /* Tables become stacked cards, one per row, figure right-aligned */
+    .q-stacked-card {
+        display: none;
+    }
+
+    @media (max-width: 1100px) {
+        .q-panel {
+            position: fixed;
+            right: 0;
+            top: 0;
+            z-index: 70;
+            max-width: 100vw;
+        }
+    }
+
+    @media (max-width: 900px) {
+        .q-sidebar {
+            display: none;
+        }
+
+        .q-tabbar {
+            display: flex;
+        }
+
+        .q-topbar {
+            padding: 12px 16px;
+        }
+
+        .q-content {
+            padding: 20px 16px 96px;
+        }
+
+        .q-panel {
+            width: 100vw;
+            flex-basis: 100vw;
+            border-left: 0;
+        }
+
+        /* Table → stacked cards */
+        .q-responsive-table table {
+            display: none;
+        }
+
+        .q-stacked-card {
+            display: block;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .q-page-title {
+            font-size: 24px;
+        }
+
+        .q-stat-figure {
+            font-size: 26px;
+        }
+
+        .q-content {
+            padding: 16px 14px 96px;
+        }
+    }
+
+    /* --- Motion preferences -------------------------------------------------- */
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.001ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.001ms !important;
+            scroll-behavior: auto !important;
+        }
+
+        .q-timeline-bar,
+        .q-burden-track,
+        .q-settle,
+        .q-flip {
+            transform: none !important;
+        }
+    }
+
+    /* --- Print / screen-reader utility --------------------------------------- */
+
+    .q-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
 }

@@ -1,0 +1,53 @@
+{
+    "title": "Brand mark, round 2: a different form",
+    "question": "No more 'glyph in a green square'. Four marks that each carry an idea from the product, shown at favicon, tab, wordmark, on dark and as an app icon. On dark the mark switches to the app's lighter green. Pick one, or steer.",
+    "options": [
+        {
+            "id": "mark-f",
+            "label": "Overlap rings",
+            "kicker": "IMPECCABLE’S PICK",
+            "lineage": "a three-set Venn, drawn as the product computes it",
+            "thesis": "Three people's time as rings; only the part all three share is filled. The overlap window, as a shape.",
+            "palette": ["#3f6034", "#ffffff"],
+            "materials": ["hairline rings", "one solid intersection"],
+            "viewport": "Meaningful at app-icon size, a compact knot at 16px.",
+            "risk": "Venn shapes are common; the filled centre has to carry it.",
+            "comp": ".impeccable/mocks/brand/mark-F.png"
+        },
+        {
+            "id": "mark-e",
+            "label": "The q",
+            "lineage": "a lowercase logotype",
+            "thesis": "The wordmark becomes 'quorum', and the q's descender runs out into a timeline bar.",
+            "palette": ["#3f6034", "#26241f"],
+            "materials": ["heavy single stroke", "lowercase wordmark"],
+            "viewport": "Clean and legible at every size; the most typographic option.",
+            "risk": "Moves the name to lowercase; the bar reads as a q's tail before it reads as a timeline.",
+            "comp": ".impeccable/mocks/brand/mark-E.png"
+        },
+        {
+            "id": "mark-d",
+            "label": "Converging routes",
+            "thesis": "Three journeys from different places meet at one point.",
+            "palette": ["#3f6034", "#6f9a5f", "#9cb98d"],
+            "materials": ["three tonal strokes", "one dot"],
+            "viewport": "The 'everyone arrives from somewhere' idea, literally.",
+            "risk": "At small sizes it reads as a checkmark or a bird.",
+            "comp": ".impeccable/mocks/brand/mark-D.png"
+        },
+        {
+            "id": "mark-g",
+            "label": "Window arc",
+            "thesis": "A day as a ring; the heavy arc is the stretch when everyone is there.",
+            "palette": ["#3f6034", "#c9dcc0"],
+            "materials": ["thin ring", "heavy arc"],
+            "viewport": "Quiet and simple.",
+            "risk": "Reads as a loading spinner.",
+            "comp": ".impeccable/mocks/brand/mark-G.png"
+        }
+    ],
+    "reroll": true,
+    "buildPath": {"value": "code"},
+    "steer": true,
+    "followup": true
+}

@@ -18,33 +18,20 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { lodging, memberships, users } from "@/db/schema";
 import { requireMembership } from "./auth";
-import { kindTakesCost, type LodgingKind } from "./lodging-kinds";
+import type { MemberLodging } from "./lodging-kinds";
 
 // The kinds themselves live in `lodging-kinds.ts` so the client dialog can
 // import them without pulling the database into the browser bundle. Re-exported
 // here so server callers have one obvious place to reach for either half.
-export { kindTakesCost, LODGING_KINDS, type LodgingKind } from "./lodging-kinds";
-
-export interface LodgingRow {
-    id: string;
-    membershipId: string;
-    displayName: string;
-    colorIndex: number;
-    kind: LodgingKind;
-    /** Only meaningful when `kindTakesCost(kind)`. Null = not reported yet. */
-    costCents: number | null;
-    nights: number | null;
-    notes: string | null;
-}
-
-/** One entry per member, with `lodging` null for anyone who has not said. */
-export interface MemberLodging {
-    membershipId: string;
-    userId: string;
-    displayName: string;
-    colorIndex: number;
-    lodging: LodgingRow | null;
-}
+export {
+    kindTakesCost,
+    lodgingCentsByMember,
+    lodgingUnreported,
+    LODGING_KINDS,
+    type LodgingKind,
+    type LodgingRow,
+    type MemberLodging,
+} from "./lodging-kinds";
 
 /**
  * Every member of a trip with their lodging, roster order.
@@ -106,32 +93,4 @@ export async function listLodging(tripId: string) {
     }
 
     return { user, membership, rows: [...byMember.values()] };
-}
-
-/**
- * The per-member lodging cents `computeBurden` consumes.
- *
- * A member with no entry, or one whose kind carries no separate cost,
- * contributes 0 — not because lodging was free, but because nothing personal
- * is owed on it. `lodgingUnreported` names the members whose 0 is a gap, so
- * the screen can say the total is still incomplete instead of implying it.
- */
-export function lodgingCentsByMember(rows: MemberLodging[]): Record<string, number> {
-    const out: Record<string, number> = {};
-
-    for (const r of rows) {
-        const l = r.lodging;
-        out[r.membershipId] =
-            l && kindTakesCost(l.kind) && typeof l.costCents === "number" ? l.costCents : 0;
-    }
-
-    return out;
-}
-
-/** Members who have not answered, or who owe a figure they have not given. */
-export function lodgingUnreported(rows: MemberLodging[]): MemberLodging[] {
-    return rows.filter((r) => {
-        if (!r.lodging) return true;
-        return kindTakesCost(r.lodging.kind) && r.lodging.costCents === null;
-    });
 }

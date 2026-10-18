@@ -1,0 +1,1255 @@
+{
+    "schemaVersion": 2,
+    "generatedAt": "2026-10-18T06:00:00.000Z",
+    "title": "Design System: Quorum",
+    "extensions": {
+        "colorMeta": {
+            "ground": {
+                "role": "neutral",
+                "displayName": "Linen Ground",
+                "canonical": "#faf9f6",
+                "oklch": "oklch(98.2% 0.004 91)",
+                "tonalRamp": [
+                    "#0c0b09",
+                    "#262523",
+                    "#434240",
+                    "#62615f",
+                    "#838280",
+                    "#a6a5a2",
+                    "#cac9c6",
+                    "#efeeeb"
+                ]
+            },
+            "surface": {
+                "role": "neutral",
+                "displayName": "Card White",
+                "canonical": "#ffffff",
+                "oklch": "oklch(100.0% 0.000 90)",
+                "tonalRamp": [
+                    "#0b0b0b",
+                    "#252525",
+                    "#424242",
+                    "#616161",
+                    "#828282",
+                    "#a5a5a5",
+                    "#c9c9c9",
+                    "#eeeeee"
+                ]
+            },
+            "sidebar": {
+                "role": "neutral",
+                "displayName": "Oat Rail",
+                "canonical": "#f2f0ea",
+                "oklch": "oklch(95.5% 0.008 91)",
+                "tonalRamp": [
+                    "#0c0b07",
+                    "#262521",
+                    "#43423d",
+                    "#63615c",
+                    "#84827d",
+                    "#a7a59f",
+                    "#cbc9c3",
+                    "#f0eee8"
+                ]
+            },
+            "text": {
+                "role": "neutral",
+                "displayName": "Ink",
+                "canonical": "#26241f",
+                "oklch": "oklch(26.1% 0.010 89)",
+                "tonalRamp": [
+                    "#0d0b07",
+                    "#272520",
+                    "#44423c",
+                    "#63615b",
+                    "#85827c",
+                    "#a7a59e",
+                    "#ccc9c2",
+                    "#f1eee7"
+                ]
+            },
+            "text-muted": {
+                "role": "neutral",
+                "displayName": "Driftwood",
+                "canonical": "#6e6a60",
+                "oklch": "oklch(52.5% 0.016 89)",
+                "tonalRamp": [
+                    "#0e0b04",
+                    "#28251c",
+                    "#454238",
+                    "#656157",
+                    "#868278",
+                    "#a9a59a",
+                    "#cdc9be",
+                    "#f3eee3"
+                ]
+            },
+            "text-tag": {
+                "role": "neutral",
+                "displayName": "Tag Ink",
+                "canonical": "#5d5a51",
+                "oklch": "oklch(46.8% 0.015 92)",
+                "tonalRamp": [
+                    "#0d0b05",
+                    "#28251d",
+                    "#454239",
+                    "#646158",
+                    "#858279",
+                    "#a8a59b",
+                    "#ccc9bf",
+                    "#f2eee4"
+                ]
+            },
+            "border": {
+                "role": "neutral",
+                "displayName": "Hairline",
+                "canonical": "#e6e2d9",
+                "oklch": "oklch(91.3% 0.013 87)",
+                "tonalRamp": [
+                    "#0d0b06",
+                    "#28251e",
+                    "#45423a",
+                    "#646159",
+                    "#86827a",
+                    "#a8a59c",
+                    "#cdc9c0",
+                    "#f2eee5"
+                ]
+            },
+            "border-strong": {
+                "role": "neutral",
+                "displayName": "Hairline Strong",
+                "canonical": "#d8d3c7",
+                "oklch": "oklch(86.8% 0.017 88)",
+                "tonalRamp": [
+                    "#0e0b04",
+                    "#28251c",
+                    "#464238",
+                    "#656156",
+                    "#878277",
+                    "#a9a599",
+                    "#cec9bd",
+                    "#f3eee2"
+                ]
+            },
+            "border-hover": {
+                "role": "neutral",
+                "displayName": "Hairline Hover",
+                "canonical": "#c7c1b2",
+                "oklch": "oklch(81.2% 0.022 89)",
+                "tonalRamp": [
+                    "#0f0b03",
+                    "#292519",
+                    "#474235",
+                    "#666153",
+                    "#888274",
+                    "#aaa596",
+                    "#cfc9ba",
+                    "#f4eede"
+                ]
+            },
+            "primary": {
+                "role": "primary",
+                "displayName": "Forest Green",
+                "canonical": "#3f6034",
+                "oklch": "oklch(45.2% 0.079 138)",
+                "tonalRamp": [
+                    "#001100",
+                    "#0e2d02",
+                    "#2c4c20",
+                    "#4a6c3f",
+                    "#6b8e5f",
+                    "#8db181",
+                    "#b0d6a4",
+                    "#d5fcc9"
+                ]
+            },
+            "primary-hover": {
+                "role": "primary",
+                "displayName": "Deep Forest",
+                "canonical": "#34501f",
+                "oklch": "oklch(39.6% 0.082 134)",
+                "tonalRamp": [
+                    "#001100",
+                    "#132d00",
+                    "#2f4b1a",
+                    "#4e6b3a",
+                    "#6e8d5a",
+                    "#90b17c",
+                    "#b4d59f",
+                    "#d9fbc3"
+                ]
+            },
+            "primary-tint": {
+                "role": "primary",
+                "displayName": "Sage Wash",
+                "canonical": "#e8f0e6",
+                "oklch": "oklch(94.6% 0.016 139)",
+                "tonalRamp": [
+                    "#080d07",
+                    "#212720",
+                    "#3e443c",
+                    "#5d645b",
+                    "#7e857c",
+                    "#a0a89e",
+                    "#c4ccc2",
+                    "#e9f1e7"
+                ]
+            },
+            "primary-line": {
+                "role": "primary",
+                "displayName": "Sage Line",
+                "canonical": "#cbdcc5",
+                "oklch": "oklch(87.5% 0.036 137)",
+                "tonalRamp": [
+                    "#040e02",
+                    "#1c2918",
+                    "#394734",
+                    "#586652",
+                    "#788873",
+                    "#9bab95",
+                    "#becfb8",
+                    "#e3f5dd"
+                ]
+            },
+            "on-primary": {
+                "role": "primary",
+                "displayName": "On Primary",
+                "canonical": "#ffffff",
+                "oklch": "oklch(100.0% 0.000 90)",
+                "tonalRamp": [
+                    "#0b0b0b",
+                    "#252525",
+                    "#424242",
+                    "#616161",
+                    "#828282",
+                    "#a5a5a5",
+                    "#c9c9c9",
+                    "#eeeeee"
+                ]
+            },
+            "row-hover": {
+                "role": "neutral",
+                "displayName": "Row Hover",
+                "canonical": "#fbfaf7",
+                "oklch": "oklch(98.5% 0.004 91)",
+                "tonalRamp": [
+                    "#0c0b09",
+                    "#262523",
+                    "#434240",
+                    "#62615f",
+                    "#838280",
+                    "#a6a5a2",
+                    "#cac9c6",
+                    "#efeeeb"
+                ]
+            },
+            "track": {
+                "role": "neutral",
+                "displayName": "Track",
+                "canonical": "#f4f2ec",
+                "oklch": "oklch(96.1% 0.008 91)",
+                "tonalRamp": [
+                    "#0c0b07",
+                    "#262521",
+                    "#43423d",
+                    "#63615c",
+                    "#84827d",
+                    "#a7a59f",
+                    "#cbc9c3",
+                    "#f0eee8"
+                ]
+            },
+            "average-line": {
+                "role": "neutral",
+                "displayName": "Average Line",
+                "canonical": "#a9a598",
+                "oklch": "oklch(72.2% 0.019 93)",
+                "tonalRamp": [
+                    "#0e0b03",
+                    "#28251b",
+                    "#454237",
+                    "#656155",
+                    "#868276",
+                    "#a9a598",
+                    "#cdc9bc",
+                    "#f3eee1"
+                ]
+            },
+            "warning": {
+                "role": "tertiary",
+                "displayName": "Engine Amber",
+                "canonical": "#8a5a00",
+                "oklch": "oklch(50.8% 0.108 73)",
+                "tonalRamp": [
+                    "#230000",
+                    "#421700",
+                    "#633600",
+                    "#855600",
+                    "#a9772e",
+                    "#ce9a53",
+                    "#f4be77",
+                    "#ffe49c"
+                ]
+            },
+            "warning-tint": {
+                "role": "tertiary",
+                "displayName": "Amber Wash",
+                "canonical": "#fdf6e3",
+                "oklch": "oklch(97.4% 0.026 90)",
+                "tonalRamp": [
+                    "#0f0b01",
+                    "#2a2516",
+                    "#474232",
+                    "#676151",
+                    "#888271",
+                    "#aba593",
+                    "#d0c9b6",
+                    "#f5eedb"
+                ]
+            },
+            "warning-line": {
+                "role": "tertiary",
+                "displayName": "Amber Line",
+                "canonical": "#ecd9a8",
+                "oklch": "oklch(88.9% 0.067 89)",
+                "tonalRamp": [
+                    "#160800",
+                    "#322200",
+                    "#504010",
+                    "#705f32",
+                    "#928153",
+                    "#b6a474",
+                    "#dac897",
+                    "#ffedbc"
+                ]
+            },
+            "warning-border": {
+                "role": "tertiary",
+                "displayName": "Amber Field Edge",
+                "canonical": "#d9a441",
+                "oklch": "oklch(75.1% 0.130 80)",
+                "tonalRamp": [
+                    "#220000",
+                    "#421800",
+                    "#623700",
+                    "#845700",
+                    "#a87915",
+                    "#cc9c43",
+                    "#f2c069",
+                    "#ffe68e"
+                ]
+            },
+            "warning-field": {
+                "role": "tertiary",
+                "displayName": "Amber Field",
+                "canonical": "#fffdf6",
+                "oklch": "oklch(99.4% 0.009 94)",
+                "tonalRamp": [
+                    "#0c0b07",
+                    "#262520",
+                    "#44423c",
+                    "#63615b",
+                    "#84827c",
+                    "#a7a59e",
+                    "#cbc9c2",
+                    "#f0eee7"
+                ]
+            },
+            "danger": {
+                "role": "tertiary",
+                "displayName": "Brick",
+                "canonical": "#b3261e",
+                "oklch": "oklch(50.1% 0.178 29)",
+                "tonalRamp": [
+                    "#2d0000",
+                    "#510000",
+                    "#752019",
+                    "#9a4238",
+                    "#c06458",
+                    "#e68779",
+                    "#ffab9c",
+                    "#ffd0c0"
+                ]
+            },
+            "danger-tint": {
+                "role": "tertiary",
+                "displayName": "Brick Wash",
+                "canonical": "#fdf1f0",
+                "oklch": "oklch(96.7% 0.013 23)",
+                "tonalRamp": [
+                    "#100909",
+                    "#2b2322",
+                    "#493f3f",
+                    "#695e5e",
+                    "#8a7f7f",
+                    "#ada2a1",
+                    "#d2c6c5",
+                    "#f7ebea"
+                ]
+            },
+            "danger-line": {
+                "role": "tertiary",
+                "displayName": "Brick Line",
+                "canonical": "#e9c4c1",
+                "oklch": "oklch(85.1% 0.042 23)",
+                "tonalRamp": [
+                    "#1a0404",
+                    "#371c1b",
+                    "#573937",
+                    "#785856",
+                    "#9a7976",
+                    "#bf9b98",
+                    "#e4bfbc",
+                    "#ffe4e1"
+                ]
+            },
+            "danger-field": {
+                "role": "tertiary",
+                "displayName": "Brick Field",
+                "canonical": "#fffcfc",
+                "oklch": "oklch(99.3% 0.003 17)",
+                "tonalRamp": [
+                    "#0c0b0b",
+                    "#272424",
+                    "#444141",
+                    "#636060",
+                    "#848181",
+                    "#a7a4a4",
+                    "#cbc8c8",
+                    "#f0eeee"
+                ]
+            },
+            "success": {
+                "role": "tertiary",
+                "displayName": "Confirmed Green",
+                "canonical": "#3f6212",
+                "oklch": "oklch(45.3% 0.113 131)",
+                "tonalRamp": [
+                    "#001100",
+                    "#0e2e00",
+                    "#2b4d00",
+                    "#4a6e21",
+                    "#6a9044",
+                    "#8cb467",
+                    "#afd98a",
+                    "#d4ffae"
+                ]
+            },
+            "skeleton-a": {
+                "role": "neutral",
+                "displayName": "Skeleton Base",
+                "canonical": "#efece4",
+                "oklch": "oklch(94.3% 0.011 90)",
+                "tonalRamp": [
+                    "#0d0b06",
+                    "#27251f",
+                    "#44423b",
+                    "#64615a",
+                    "#85827b",
+                    "#a8a59d",
+                    "#ccc9c1",
+                    "#f1eee6"
+                ]
+            },
+            "skeleton-b": {
+                "role": "neutral",
+                "displayName": "Skeleton Sheen",
+                "canonical": "#f6f4ef",
+                "oklch": "oklch(96.7% 0.007 89)",
+                "tonalRamp": [
+                    "#0c0b08",
+                    "#262521",
+                    "#43423e",
+                    "#63615d",
+                    "#84827e",
+                    "#a7a5a0",
+                    "#cbc9c4",
+                    "#f0eee9"
+                ]
+            },
+            "burden-travel": {
+                "role": "data",
+                "displayName": "Burden Travel",
+                "canonical": "#2f4a27",
+                "oklch": "oklch(37.7% 0.066 139)",
+                "tonalRamp": [
+                    "#001100",
+                    "#122c0a",
+                    "#2f4a27",
+                    "#4e6a46",
+                    "#6e8c66",
+                    "#90af88",
+                    "#b4d4ab",
+                    "#d9facf"
+                ]
+            },
+            "burden-lodging": {
+                "role": "data",
+                "displayName": "Burden Lodging",
+                "canonical": "#6f8a52",
+                "oklch": "oklch(59.8% 0.086 130)",
+                "tonalRamp": [
+                    "#011000",
+                    "#172c00",
+                    "#334b13",
+                    "#516b34",
+                    "#728d55",
+                    "#94b076",
+                    "#b7d599",
+                    "#dcfbbe"
+                ]
+            },
+            "burden-shared": {
+                "role": "data",
+                "displayName": "Burden Shared",
+                "canonical": "#c9dcc0",
+                "oklch": "oklch(87.3% 0.043 135)",
+                "tonalRamp": [
+                    "#040f00",
+                    "#1c2a14",
+                    "#384730",
+                    "#57674f",
+                    "#77896f",
+                    "#99ac91",
+                    "#bdd0b4",
+                    "#e2f6d9"
+                ]
+            },
+            "member-1": {
+                "role": "data",
+                "displayName": "Member Pastel 1",
+                "canonical": "#cfe3d4",
+                "oklch": "oklch(89.7% 0.029 153)",
+                "tonalRamp": [
+                    "#020f06",
+                    "#1a291e",
+                    "#36473b",
+                    "#556659",
+                    "#75887a",
+                    "#98ab9d",
+                    "#bbcfc0",
+                    "#e0f5e5"
+                ]
+            },
+            "member-2": {
+                "role": "data",
+                "displayName": "Member Pastel 2",
+                "canonical": "#dcd3ee",
+                "oklch": "oklch(88.2% 0.038 301)",
+                "tonalRamp": [
+                    "#0e0718",
+                    "#282135",
+                    "#453d53",
+                    "#655d74",
+                    "#867d96",
+                    "#a9a0ba",
+                    "#cdc4df",
+                    "#f2e9ff"
+                ]
+            },
+            "member-3": {
+                "role": "data",
+                "displayName": "Member Pastel 3",
+                "canonical": "#f6d3cb",
+                "oklch": "oklch(89.4% 0.041 33)",
+                "tonalRamp": [
+                    "#190402",
+                    "#361d18",
+                    "#563a34",
+                    "#775952",
+                    "#997a73",
+                    "#bd9c95",
+                    "#e3c0b8",
+                    "#ffe5dd"
+                ]
+            },
+            "member-4": {
+                "role": "data",
+                "displayName": "Member Pastel 4",
+                "canonical": "#fae6c0",
+                "oklch": "oklch(93.2% 0.054 83)",
+                "tonalRamp": [
+                    "#160800",
+                    "#322200",
+                    "#503f1e",
+                    "#705f3d",
+                    "#92805d",
+                    "#b5a37f",
+                    "#dac7a2",
+                    "#ffecc6"
+                ]
+            },
+            "member-5": {
+                "role": "data",
+                "displayName": "Member Pastel 5",
+                "canonical": "#cfe0f2",
+                "oklch": "oklch(89.9% 0.031 250)",
+                "tonalRamp": [
+                    "#030c18",
+                    "#192634",
+                    "#364452",
+                    "#546372",
+                    "#758494",
+                    "#97a7b8",
+                    "#bbcbdd",
+                    "#dff1ff"
+                ]
+            },
+            "member-6": {
+                "role": "data",
+                "displayName": "Member Pastel 6",
+                "canonical": "#f3d7e6",
+                "oklch": "oklch(90.7% 0.037 344)",
+                "tonalRamp": [
+                    "#15050f",
+                    "#321e29",
+                    "#503a47",
+                    "#715966",
+                    "#937a88",
+                    "#b79cab",
+                    "#dcc0cf",
+                    "#ffe5f4"
+                ]
+            },
+            "dark-ground": {
+                "role": "neutral",
+                "displayName": "Linen Ground (dark)",
+                "canonical": "#191815",
+                "oklch": "oklch(20.9% 0.006 92)",
+                "tonalRamp": [
+                    "#0c0b08",
+                    "#262522",
+                    "#43423e",
+                    "#62615d",
+                    "#83827e",
+                    "#a6a5a1",
+                    "#cac9c5",
+                    "#f0eeea"
+                ]
+            },
+            "dark-surface": {
+                "role": "neutral",
+                "displayName": "Card White (dark)",
+                "canonical": "#22201c",
+                "oklch": "oklch(24.4% 0.008 85)",
+                "tonalRamp": [
+                    "#0d0b08",
+                    "#272521",
+                    "#44423d",
+                    "#63615c",
+                    "#84827d",
+                    "#a7a59f",
+                    "#cbc9c3",
+                    "#f1eee9"
+                ]
+            },
+            "dark-sidebar": {
+                "role": "neutral",
+                "displayName": "Oat Rail (dark)",
+                "canonical": "#1e1d19",
+                "oklch": "oklch(23.0% 0.008 95)",
+                "tonalRamp": [
+                    "#0c0b08",
+                    "#262521",
+                    "#43423d",
+                    "#62615c",
+                    "#84827d",
+                    "#a6a5a0",
+                    "#cac9c4",
+                    "#f0eee9"
+                ]
+            },
+            "dark-text": {
+                "role": "neutral",
+                "displayName": "Ink (dark)",
+                "canonical": "#ece8df",
+                "oklch": "oklch(93.2% 0.013 87)",
+                "tonalRamp": [
+                    "#0d0b06",
+                    "#28251e",
+                    "#45423a",
+                    "#646159",
+                    "#86827a",
+                    "#a8a59c",
+                    "#cdc9c0",
+                    "#f2eee5"
+                ]
+            },
+            "dark-text-muted": {
+                "role": "neutral",
+                "displayName": "Driftwood (dark)",
+                "canonical": "#a9a397",
+                "oklch": "oklch(71.7% 0.018 85)",
+                "tonalRamp": [
+                    "#0f0b04",
+                    "#29241b",
+                    "#474137",
+                    "#666156",
+                    "#878276",
+                    "#aaa498",
+                    "#cfc8bc",
+                    "#f4eee1"
+                ]
+            },
+            "dark-border": {
+                "role": "neutral",
+                "displayName": "Hairline (dark)",
+                "canonical": "#34312b",
+                "oklch": "oklch(31.4% 0.011 85)",
+                "tonalRamp": [
+                    "#0d0b06",
+                    "#28251f",
+                    "#45423b",
+                    "#64615a",
+                    "#85827b",
+                    "#a8a59d",
+                    "#ccc9c1",
+                    "#f2eee6"
+                ]
+            },
+            "dark-border-strong": {
+                "role": "neutral",
+                "displayName": "Hairline Strong (dark)",
+                "canonical": "#4a463d",
+                "oklch": "oklch(39.5% 0.016 87)",
+                "tonalRamp": [
+                    "#0e0b05",
+                    "#28251c",
+                    "#464239",
+                    "#656157",
+                    "#868278",
+                    "#a9a59a",
+                    "#cdc9be",
+                    "#f3eee3"
+                ]
+            },
+            "dark-primary": {
+                "role": "primary",
+                "displayName": "Forest Green (dark)",
+                "canonical": "#8fbd7c",
+                "oklch": "oklch(74.9% 0.102 137)",
+                "tonalRamp": [
+                    "#001200",
+                    "#052f00",
+                    "#254e0e",
+                    "#446e31",
+                    "#659152",
+                    "#87b474",
+                    "#aad997",
+                    "#cfffbb"
+                ]
+            },
+            "dark-primary-hover": {
+                "role": "primary",
+                "displayName": "Deep Forest (dark)",
+                "canonical": "#a6cc95",
+                "oklch": "oklch(80.4% 0.086 136)",
+                "tonalRamp": [
+                    "#001100",
+                    "#0e2d00",
+                    "#2c4c1a",
+                    "#4a6c3a",
+                    "#6b8e5a",
+                    "#8db27c",
+                    "#b0d69f",
+                    "#d5fcc3"
+                ]
+            },
+            "dark-primary-tint": {
+                "role": "primary",
+                "displayName": "Sage Wash (dark)",
+                "canonical": "#26331f",
+                "oklch": "oklch(30.3% 0.039 135)",
+                "tonalRamp": [
+                    "#050f01",
+                    "#1d2916",
+                    "#394732",
+                    "#586650",
+                    "#788871",
+                    "#9bab93",
+                    "#bfcfb6",
+                    "#e4f5db"
+                ]
+            },
+            "dark-on-primary": {
+                "role": "primary",
+                "displayName": "On Primary (dark)",
+                "canonical": "#10190c",
+                "oklch": "oklch(20.0% 0.028 136)",
+                "tonalRamp": [
+                    "#060e03",
+                    "#1f281b",
+                    "#3b4637",
+                    "#5a6555",
+                    "#7b8776",
+                    "#9da998",
+                    "#c1cebc",
+                    "#e6f3e1"
+                ]
+            },
+            "dark-warning": {
+                "role": "tertiary",
+                "displayName": "Engine Amber (dark)",
+                "canonical": "#e6b866",
+                "oklch": "oklch(80.7% 0.114 80)",
+                "tonalRamp": [
+                    "#210000",
+                    "#401900",
+                    "#603800",
+                    "#825800",
+                    "#a57a21",
+                    "#ca9d4a",
+                    "#f0c16f",
+                    "#ffe794"
+                ]
+            },
+            "dark-warning-tint": {
+                "role": "tertiary",
+                "displayName": "Amber Wash (dark)",
+                "canonical": "#33291a",
+                "oklch": "oklch(28.8% 0.029 77)",
+                "tonalRamp": [
+                    "#120901",
+                    "#2d2314",
+                    "#4b4030",
+                    "#6b5f4f",
+                    "#8c806f",
+                    "#b0a391",
+                    "#d4c7b4",
+                    "#faecd9"
+                ]
+            },
+            "dark-danger": {
+                "role": "tertiary",
+                "displayName": "Brick (dark)",
+                "canonical": "#f2948a",
+                "oklch": "oklch(76.1% 0.115 27)",
+                "tonalRamp": [
+                    "#2c0000",
+                    "#4f0001",
+                    "#73211e",
+                    "#98433d",
+                    "#be655c",
+                    "#e4887e",
+                    "#ffaca1",
+                    "#ffd1c5"
+                ]
+            },
+            "dark-success": {
+                "role": "tertiary",
+                "displayName": "Confirmed Green (dark)",
+                "canonical": "#9fcb7e",
+                "oklch": "oklch(79.2% 0.114 133)",
+                "tonalRamp": [
+                    "#001200",
+                    "#0a2f00",
+                    "#284e00",
+                    "#476e23",
+                    "#679146",
+                    "#89b468",
+                    "#add98c",
+                    "#d1ffb0"
+                ]
+            },
+            "dark-burden-travel": {
+                "role": "data",
+                "displayName": "Burden Travel (dark)",
+                "canonical": "#cfe8c1",
+                "oklch": "oklch(90.2% 0.058 134)",
+                "tonalRamp": [
+                    "#021000",
+                    "#182b0b",
+                    "#354928",
+                    "#536947",
+                    "#748a67",
+                    "#96ae89",
+                    "#bad2ac",
+                    "#dff8d0"
+                ]
+            },
+            "dark-burden-lodging": {
+                "role": "data",
+                "displayName": "Burden Lodging (dark)",
+                "canonical": "#729a62",
+                "oklch": "oklch(64.2% 0.092 137)",
+                "tonalRamp": [
+                    "#001200",
+                    "#0a2e00",
+                    "#284d17",
+                    "#476d37",
+                    "#688f58",
+                    "#8ab37a",
+                    "#add89d",
+                    "#d2fec1"
+                ]
+            },
+            "dark-burden-shared": {
+                "role": "data",
+                "displayName": "Burden Shared (dark)",
+                "canonical": "#3b5434",
+                "oklch": "oklch(41.6% 0.060 139)",
+                "tonalRamp": [
+                    "#001000",
+                    "#142c0d",
+                    "#314a2a",
+                    "#506a49",
+                    "#708b69",
+                    "#92af8b",
+                    "#b6d3ae",
+                    "#dbf9d2"
+                ]
+            }
+        },
+        "typographyMeta": {
+            "display": {
+                "displayName": "Display",
+                "purpose": "Landing hero headline only; 40px at 640px and below."
+            },
+            "section-title": {
+                "displayName": "Section Title",
+                "purpose": "Landing section headings; 26px on phone. Signed-out pages only."
+            },
+            "lead": {
+                "displayName": "Lead",
+                "purpose": "Paragraph under a display or section title, in Driftwood; 16px on phone. Signed-out pages only."
+            },
+            "headline": {
+                "displayName": "Page Title",
+                "purpose": "App page titles, the ceiling of the app scale; 24px at 480px and below."
+            },
+            "stat-figure": {
+                "displayName": "Stat Figure",
+                "purpose": "Overview stats, tabular; 26px at 480px and below."
+            },
+            "title": {
+                "displayName": "Card Title",
+                "purpose": "Card and panel titles."
+            },
+            "body": {
+                "displayName": "Body",
+                "purpose": "Default text; buttons at 600."
+            },
+            "caption": {
+                "displayName": "Caption",
+                "purpose": "Secondary lines, hints, metadata, in Driftwood."
+            },
+            "label": {
+                "displayName": "Column Label",
+                "purpose": "Uppercase table column headers and stat labels only."
+            }
+        },
+        "shadows": [
+            {
+                "name": "card",
+                "value": "0 1px 2px rgba(0, 0, 0, 0.04)",
+                "dark": "0 1px 2px rgba(0, 0, 0, 0.3)",
+                "purpose": "Cards and the active nav item."
+            },
+            {
+                "name": "panel",
+                "value": "-8px 0 24px rgba(38, 36, 31, 0.06)",
+                "dark": "-8px 0 24px rgba(0, 0, 0, 0.35)",
+                "purpose": "Right side panel."
+            },
+            {
+                "name": "modal",
+                "value": "0 24px 64px rgba(38, 36, 31, 0.18)",
+                "dark": "0 24px 64px rgba(0, 0, 0, 0.5)",
+                "purpose": "Modals, over a rgba(38, 36, 31, 0.42) scrim."
+            },
+            {
+                "name": "avatar-ring",
+                "value": "0 0 0 2px var(--surface)",
+                "purpose": "Separates overlapped avatars in a stack."
+            },
+            {
+                "name": "range-thumb",
+                "value": "0 1px 3px rgba(38, 36, 31, 0.2)",
+                "purpose": "Rebalance dial thumb."
+            }
+        ],
+        "motion": [
+            {
+                "name": "state",
+                "value": "150ms ease-out",
+                "purpose": "Hover and state changes on buttons, pills, nav, inputs, rows."
+            },
+            {
+                "name": "enter",
+                "value": "200ms ease-out",
+                "purpose": "Panel, modal and scrim entry."
+            },
+            {
+                "name": "grow",
+                "value": "520-560ms cubic-bezier(0.22, 1, 0.36, 1)",
+                "purpose": "Timeline bars and burden tracks scale in once on load."
+            },
+            {
+                "name": "settle",
+                "value": "460ms cubic-bezier(0.16, 1, 0.3, 1), 50ms stagger",
+                "purpose": "Landing only: arrivals rows settle once from a legible state."
+            },
+            {
+                "name": "flip",
+                "value": "380ms cubic-bezier(0.16, 1, 0.3, 1)",
+                "purpose": "Landing only: a value the toggle changed flips in place."
+            },
+            {
+                "name": "band-cut",
+                "value": "clip-path 520ms cubic-bezier(0.16, 1, 0.3, 1)",
+                "purpose": "Landing only: the window band is re-cut, not resized."
+            },
+            {
+                "name": "sheen",
+                "value": "1.6s ease-in-out infinite",
+                "purpose": "Skeleton loading sheen; the shape stays fully visible."
+            },
+            {
+                "name": "reduced-motion",
+                "value": "prefers-reduced-motion: reduce",
+                "purpose": "Collapses all animation and transition and removes transforms."
+            }
+        ],
+        "breakpoints": [
+            {
+                "name": "small-phone",
+                "value": "480px",
+                "purpose": "Max-width: page title 24px, stat figure 26px, tighter content padding."
+            },
+            {
+                "name": "sm",
+                "value": "640px",
+                "purpose": "Marketing type steps down below it; card padding 24px above it."
+            },
+            {
+                "name": "phone-shell",
+                "value": "900px",
+                "purpose": "Max-width: sidebar becomes bottom tab bar, tables become stacked cards, top bar gains trip switcher and invite."
+            },
+            {
+                "name": "lg",
+                "value": "1024px",
+                "purpose": "Landing hero becomes the 5/12 to 7/12 grid."
+            },
+            {
+                "name": "panel-overlay",
+                "value": "1100px",
+                "purpose": "Max-width: side panel becomes a fixed overlay."
+            },
+            {
+                "name": "xl",
+                "value": "1280px",
+                "purpose": "Stat cards go 4-up; app content max width."
+            }
+        ],
+        "darkTheme": {
+            "scope": "@media (prefers-color-scheme: dark) { .q-app { ... } }",
+            "source": "src/app/globals.css",
+            "approvedRenders": [
+                ".impeccable/mocks/dark-overview.png",
+                ".impeccable/mocks/dark-balance.png",
+                ".impeccable/mocks/dark-overview-phone.png"
+            ]
+        },
+        "brandMark": {
+            "name": "Overlap rings (F)",
+            "source": "src/components/BrandMark.tsx (markSvg)",
+            "inkLight": "#3f6034",
+            "inkDark": "#8fbd7c",
+            "approval": ".impeccable/mocks/brand/mark-F.png.json"
+        }
+    },
+    "components": [
+        {
+            "name": "Primary Button",
+            "kind": "button",
+            "refersTo": "button-primary",
+            "description": "The one loud thing on a screen: the main action.",
+            "html": "<button class=\"ds-btn-primary\">Start a trip</button>",
+            "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border:0;border-radius:8px;background:#3f6034;color:#fff;font:600 14px/1.5 Inter,-apple-system,'Segoe UI',sans-serif;white-space:nowrap;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn-primary:hover{background:#34501f}.ds-btn-primary:focus-visible{outline:2px solid #3f6034;outline-offset:2px}"
+        },
+        {
+            "name": "Secondary Button",
+            "kind": "button",
+            "refersTo": "button-secondary",
+            "description": "Alternate actions beside a primary.",
+            "html": "<button class=\"ds-btn-secondary\">Go to your trips</button>",
+            "css": ".ds-btn-secondary{display:inline-flex;align-items:center;padding:10px 16px;background:#fff;color:#26241f;border:1px solid #d8d3c7;border-radius:8px;font:600 14px/1.5 Inter,-apple-system,'Segoe UI',sans-serif;cursor:pointer;transition:background-color 150ms ease-out}.ds-btn-secondary:hover{background:#f2f0ea}.ds-btn-secondary:focus-visible{outline:2px solid #3f6034;outline-offset:2px}"
+        },
+        {
+            "name": "Quiet Button",
+            "kind": "button",
+            "refersTo": "button-quiet",
+            "description": "Text-only actions such as Sign in.",
+            "html": "<button class=\"ds-btn-quiet\">Sign in</button>",
+            "css": ".ds-btn-quiet{display:inline-flex;align-items:center;padding:10px 16px;background:transparent;color:#6e6a60;border:0;border-radius:8px;font:600 14px/1.5 Inter,-apple-system,'Segoe UI',sans-serif;cursor:pointer;transition:background-color 150ms ease-out,color 150ms ease-out}.ds-btn-quiet:hover{color:#26241f;background:rgba(38,36,31,.045)}.ds-btn-quiet:focus-visible{outline:2px solid #3f6034;outline-offset:2px}"
+        },
+        {
+            "name": "Danger Button",
+            "kind": "button",
+            "refersTo": "button-danger",
+            "description": "Destructive actions: brick text on white, never a red fill.",
+            "html": "<button class=\"ds-btn-danger\">Leave trip</button>",
+            "css": ".ds-btn-danger{display:inline-flex;align-items:center;padding:10px 16px;background:#fff;color:#b3261e;border:1px solid #d8d3c7;border-radius:8px;font:600 14px/1.5 Inter,-apple-system,'Segoe UI',sans-serif;cursor:pointer;transition:background-color 150ms ease-out,border-color 150ms ease-out}.ds-btn-danger:hover{background:#fdf1f0;border-color:#e9c4c1}.ds-btn-danger:focus-visible{outline:2px solid #3f6034;outline-offset:2px}"
+        },
+        {
+            "name": "Text Input",
+            "kind": "input",
+            "refersTo": "input",
+            "description": "Form field with label and hint; amber variant for low-confidence extraction.",
+            "html": "<label class=\"ds-field\"><span class=\"ds-label\">Flight number</span><input class=\"ds-input\" value=\"PR 104\"><span class=\"ds-hint\">From your pasted confirmation</span></label>",
+            "css": ".ds-field{display:block;font-family:Inter,-apple-system,'Segoe UI',sans-serif;max-width:320px}.ds-label{display:block;font-size:13px;font-weight:600;color:#26241f;margin-bottom:6px}.ds-input{width:100%;box-sizing:border-box;padding:10px 12px;background:#fff;border:1px solid #d8d3c7;border-radius:6px;font-size:14px;color:#26241f;caret-color:#3f6034;transition:border-color 150ms ease-out}.ds-input:hover{border-color:#c7c1b2}.ds-input:focus-visible{outline:2px solid #3f6034;outline-offset:2px}.ds-hint{display:block;font-size:13px;color:#6e6a60;margin-top:4px}"
+        },
+        {
+            "name": "Sidebar Navigation",
+            "kind": "nav",
+            "refersTo": "nav-item-active",
+            "description": "Sidebar nav; the current page is a white card with green text.",
+            "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item\" aria-current=\"page\" href=\"#\">Overview</a><a class=\"ds-nav-item\" href=\"#\">Journeys <span class=\"ds-count\">6</span></a><a class=\"ds-nav-item\" href=\"#\">Expenses</a></nav>",
+            "css": ".ds-nav{display:flex;flex-direction:column;gap:2px;padding:12px;width:216px;background:#f2f0ea;font-family:Inter,-apple-system,'Segoe UI',sans-serif}.ds-nav-item{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:8px;color:#26241f;font-size:14px;font-weight:500;text-decoration:none;transition:background-color 150ms ease-out}.ds-nav-item:hover{background:rgba(38,36,31,.045)}.ds-nav-item:focus-visible{outline:2px solid #3f6034;outline-offset:2px}.ds-nav-item[aria-current=page]{background:#fff;border:1px solid #e6e2d9;padding:9px 11px;color:#3f6034;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.04)}.ds-count{font-size:12px;font-weight:600;color:#6e6a60;font-variant-numeric:tabular-nums}"
+        },
+        {
+            "name": "Filter Pill",
+            "kind": "chip",
+            "refersTo": "pill",
+            "description": "Filter chips with counts; pressed state in sage.",
+            "html": "<div class=\"ds-pills\"><button class=\"ds-pill\" aria-pressed=\"true\">Going <span class=\"ds-pill-count\">4</span></button><button class=\"ds-pill\" aria-pressed=\"false\">Undecided <span class=\"ds-pill-count\">2</span></button></div>",
+            "css": ".ds-pills{display:flex;gap:8px;font-family:Inter,-apple-system,'Segoe UI',sans-serif}.ds-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid #e6e2d9;background:#fff;font-size:13px;font-weight:500;color:#26241f;cursor:pointer;transition:border-color 150ms ease-out,background-color 150ms ease-out}.ds-pill:hover{border-color:#d8d3c7}.ds-pill:focus-visible{outline:2px solid #3f6034;outline-offset:2px}.ds-pill[aria-pressed=true]{background:#e8f0e6;border-color:#cbdcc5;color:#3f6034;font-weight:600}.ds-pill-count{font-size:12px;font-weight:600;color:#6e6a60;font-variant-numeric:tabular-nums}.ds-pill[aria-pressed=true] .ds-pill-count{color:#3f6034}"
+        },
+        {
+            "name": "Stat Card",
+            "kind": "card",
+            "refersTo": "card",
+            "description": "Overview stat card: uppercase data label with a line icon, a tabular figure, a caption, then a pinned footer (hairline divider, green text action, trailing arrow that nudges on hover) so every card in the row aligns.",
+            "html": "<div class=\"ds-card\"><div class=\"ds-stat-head\"><span class=\"ds-stat-label\">Everyone here</span><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/><path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/></svg></div><div class=\"ds-stat-figure\">32h</div><div class=\"ds-caption\">Fri 2:00pm → Sat 10:00pm</div><div class=\"ds-stat-foot\"><a class=\"ds-stat-action\" href=\"#\">Who arrives when<svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></a></div></div>",
+            "css": ".ds-card{display:flex;flex-direction:column;background:#fff;border:1px solid #e6e2d9;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.04);padding:20px;max-width:260px;min-height:200px;font-family:Inter,-apple-system,'Segoe UI',sans-serif;color:#26241f}.ds-stat-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;color:#6e6a60}.ds-stat-head svg{flex:none}.ds-stat-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#6e6a60}.ds-stat-figure{font-size:30px;font-weight:700;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:10px}.ds-caption{font-size:13px;color:#6e6a60;margin-top:6px;font-variant-numeric:tabular-nums}.ds-stat-foot{margin-top:auto;padding-top:16px}.ds-stat-action{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:16px;border-top:1px solid #e6e2d9;font-size:13px;font-weight:500;color:#3f6034;text-decoration:none;transition:color 150ms ease-out}.ds-stat-action svg{flex:none;transition:transform 150ms ease-out}.ds-stat-action:hover{color:#34501f}.ds-stat-action:hover svg{transform:translateX(2px)}.ds-stat-action:focus-visible{outline:2px solid #3f6034;outline-offset:2px;border-radius:4px}"
+        },
+        {
+            "name": "Warning Banner",
+            "kind": "custom",
+            "refersTo": "banner-warning",
+            "description": "The overlap engine flagged something: amber, icon and words.",
+            "html": "<div class=\"ds-banner\" role=\"status\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\"/><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\"/></svg><span>Maya&#39;s new flight cuts the full-group window.</span></div>",
+            "css": ".ds-banner{display:flex;align-items:flex-start;gap:14px;padding:16px 20px;background:#fdf6e3;border:1px solid #ecd9a8;border-left:4px solid #8a5a00;border-radius:8px;font:400 14px/1.5 Inter,-apple-system,'Segoe UI',sans-serif;color:#26241f}.ds-banner svg{color:#8a5a00;flex:none;margin-top:2px}"
+        },
+        {
+            "name": "Stacked Burden Bar",
+            "kind": "custom",
+            "refersTo": "burden-travel",
+            "description": "Travel, lodging and shared segments against a dashed average; the figure is always shown.",
+            "html": "<div class=\"ds-burden\"><span class=\"ds-burden-name\">Maya</span><div class=\"ds-track\"><div style=\"width:58%;background:#2f4a27\"></div><div style=\"width:18%;background:#6f8a52\"></div><div style=\"width:12%;background:#c9dcc0\"></div><span class=\"ds-avg\" style=\"left:52%\"></span></div><span class=\"ds-burden-total\">$1,684.40</span></div>",
+            "css": ".ds-burden{display:flex;align-items:center;gap:12px;font:600 14px/1.5 Inter,-apple-system,'Segoe UI',sans-serif;color:#26241f;max-width:520px}.ds-burden-name{width:56px}.ds-track{position:relative;display:flex;flex:1;height:22px;border-radius:4px;overflow:hidden;background:#f4f2ec}.ds-track>div{height:100%;flex:none}.ds-avg{position:absolute;top:0;bottom:0;border-left:1px dashed #a9a598}.ds-burden-total{font-variant-numeric:tabular-nums}"
+        },
+        {
+            "name": "Window Chip",
+            "kind": "custom",
+            "refersTo": "window-chip",
+            "description": "The computed full-group window, solid green with a tabular duration.",
+            "html": "<p class=\"ds-window\">Everyone here · 32h</p>",
+            "css": ".ds-window{display:inline-flex;align-items:center;margin:0;padding:4px 10px;border-radius:6px;background:#3f6034;color:#fff;font:600 14px/1.5 Inter,-apple-system,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}"
+        }
+    ],
+    "narrative": {
+        "northStar": "The Shared Itinerary",
+        "overview": "Quorum reads as calm, warm, everyday software: a printed itinerary on a kitchen table, not a dashboard. Warm off-white ground, white hairline cards, one forest green, Inter with tabular figures, pastel initial avatars as the only per-person colour. Density is moderate. A screen holds a lot of figures, but each sits in a card with room around it, and every figure is aligned so it can be compared down a column.\n\nDifferentiation comes from what the screens compute (burden spread, overlap window, quorum threshold), never from visual novelty. The signature components are the computations drawn: the presence timeline with its overlap band, the stacked burden bar against a dashed average, the arrivals board whose window band is cut when a flight changes. The brand mark is the same idea at 32px: three rings with only their shared region filled.\n\nTwo refusals hold across the system: the cold indigo-on-white SaaS dashboard and the black \"fintech\" panel. The app-only dark theme is warm charcoal for this reason, never black. On the marketing surface, a third: no text-only \"less stress\" hero and no illustration standing in for the product. Every landing figure is computed by the real solvers from one example trip.",
+        "keyCharacteristics": [
+            "Warm off-white ground, white cards, warm-grey hairlines; flat with a whisper of shadow.",
+            "One accent, forest green, used for action, current place and the overlap window.",
+            "Inter throughout, tabular figures on every money and time value.",
+            "Per-person colour comes only from six pastel avatars.",
+            "No state carried by colour alone (project invariant 6, WCAG 2.1 AA).",
+            "Two type tiers: the app tops out at 30px; a marketing tier exists only on signed-out pages.",
+            "Light by default; a warm-charcoal dark theme follows the OS on signed-in screens only."
+        ],
+        "rules": [
+            {
+                "name": "The One Green Rule",
+                "body": "Forest green is the only brand hue. Never introduce a second accent; a new state gets amber, brick or a neutral, never a new colour.",
+                "section": "colors"
+            },
+            {
+                "name": "The Never Colour Alone Rule",
+                "body": "No state is encoded in colour alone. Every warning carries an icon and text, every pledge state a count, every burden bar its figure, every row marker a word.",
+                "section": "colors"
+            },
+            {
+                "name": "The Amber Means The Engine Rule",
+                "body": "Amber appears only when the overlap engine, extraction or a deadline has flagged something. It is never decoration.",
+                "section": "colors"
+            },
+            {
+                "name": "The Pastels Are People Rule",
+                "body": "The six pastels identify members and nothing else. Never use one for a category, a chart series or a surface.",
+                "section": "colors"
+            },
+            {
+                "name": "The Named Tone Rule",
+                "body": "Components read colours only from tokens. A new tint, line or field becomes a named token in `:root` with a dark counterpart in the `.q-app` block, so the dark theme stays complete in one place.",
+                "section": "colors"
+            },
+            {
+                "name": "The Light Front Door Rule",
+                "body": "Signed-out surfaces (landing, sign-in, invite, 404) stay in the light world regardless of OS preference. Dark mode is for people already inside a trip.",
+                "section": "colors"
+            },
+            {
+                "name": "The Tabular Rule",
+                "body": "Every money and time value carries tabular figures (`.tabular`, or built into the stat figure). Columns of figures align down the page; this is what makes the burden comparison readable.",
+                "section": "typography"
+            },
+            {
+                "name": "The Two Tiers Rule",
+                "body": "The display, section-title and lead styles exist only on signed-out pages. The app's scale is unchanged and stops at the 30px page title.",
+                "section": "typography"
+            },
+            {
+                "name": "The Hairline First Rule",
+                "body": "A surface is separated by its border and ground first. Shadow strength scales only with how far a thing floats: card, then panel, then modal. Nothing else casts a shadow.",
+                "section": "elevation"
+            },
+            {
+                "name": "The Shared Footer Rule",
+                "body": "Every card in a stat row ends in the same pinned footer, divider and green arrow action, so the four dividers align whatever each card holds above them. A card added to the row takes the footer too.",
+                "section": "components"
+            },
+            {
+                "name": "The Demonstration Motion Rule",
+                "body": "Marketing motion is allowed only where it shows a computation happening. It starts from an already-legible state, runs once, and never loops.",
+                "section": "components"
+            },
+            {
+                "name": "The One Drawing Rule",
+                "body": "Every appearance of the brand renders `markSvg`. Never redraw the mark, put it in a square badge, or ship a raster that is not generated from it.",
+                "section": "components"
+            },
+            {
+                "name": "The Utilities Win Rule",
+                "body": "Base rules live in `@layer base` and every `q-*` class in `@layer components`, so a Tailwind utility on a `q-*` element always wins. New component classes go inside the layer, never unlayered.",
+                "section": "components"
+            }
+        ],
+        "dos": [
+            "Do read every colour from a token; add a missing tone to `:root` and to the `.q-app` dark block together.",
+            "Do put tabular figures on every money and time value.",
+            "Do pair every state colour with an icon and words, every pledge state with a count, and every bar with its figure.",
+            "Do keep Forest Green for action, current place and the overlap window.",
+            "Do use member pastels only to identify a person, the same pastel for that person on every screen.",
+            "Do design the 390px phone layout as a primary scene: tab bar, stacked cards, horizontally scrolling timeline with the member column pinned.",
+            "Do feed every landing figure from the real solvers via `src/lib/example-trip.ts`.",
+            "Do render the brand from `markSvg`, with the lifted green on dark grounds.",
+            "Do use `dvh` with a `vh` fallback for anything that spans the viewport height."
+        ],
+        "donts": [
+            "Don't introduce a second accent hue, an indigo SaaS palette, or a black fintech panel; dark mode is warm charcoal.",
+            "Don't apply the dark theme outside `.q-app`; signed-out pages stay light.",
+            "Don't use the display, section-title or lead styles inside the app.",
+            "Don't use amber for anything the engine did not flag.",
+            "Don't use a pastel as a chart series, category colour or surface.",
+            "Don't add uppercase labels above headings; the 11px uppercase label names data in a table column or stat card and nothing else.",
+            "Don't put an illustration, screenshot or hand-typed figure where the product can compute the real thing.",
+            "Don't put unlayered CSS in `globals.css`; it silently beats every Tailwind utility.",
+            "Don't loop or autoplay marketing motion, or animate width where a transform or clip-path will do."
+        ]
+    }
+}

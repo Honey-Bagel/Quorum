@@ -31,6 +31,8 @@ import { buildBalanceModel } from "@/lib/balance";
 import type { MemberCostInput } from "@/lib/burden";
 import { BalanceScreen } from "@/components/BalanceScreen";
 
+export const metadata = { title: "Balance" };
+
 export default async function BalancePage({
     params,
 }: {

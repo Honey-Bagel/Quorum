@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
 import { Avatar } from "./Avatar";
+import { Wordmark } from "./BrandMark";
 import { SidebarNav, type NavCounts } from "./TripNav";
 import type { TripMember } from "@/lib/trips";
 
@@ -27,10 +28,7 @@ export function Sidebar({
     return (
         <aside className="q-sidebar" aria-label="Trip navigation">
             <div className="q-wordmark">
-                <span className="q-wordmark-badge" aria-hidden="true">
-                    Q
-                </span>
-                <span className="q-wordmark-text">Quorum</span>
+                <Wordmark size="lg" />
             </div>
 
             <Link href="/trips" className="q-trip-switcher">
@@ -54,7 +52,10 @@ export function Sidebar({
                     <span>Invite people</span>
                 </Link>
 
-                <Link href={`/trips/${tripId}/invite`} className="q-user-row">
+                {/* Who you are on this trip. Not a link: it used to open the
+                    invite page, which is not what anyone clicking their own
+                    name expects. */}
+                <div className="q-user-row">
                     <Avatar
                         name={viewer.displayName}
                         colorIndex={viewer.colorIndex}
@@ -69,7 +70,7 @@ export function Sidebar({
                             {viewer.role === "organizer" ? "Organizer" : "Member"}
                         </span>
                     </span>
-                </Link>
+                </div>
             </div>
         </aside>
     );

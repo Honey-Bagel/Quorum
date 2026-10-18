@@ -6,9 +6,10 @@
  * Drizzle (invariant 7).
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { cache } from "react";
+import { and, asc, countDistinct, eq, ne } from "drizzle-orm";
 import { db } from "@/db";
-import { memberships, trips, users } from "@/db/schema";
+import { activities, expenses, memberships, segments, trips, users } from "@/db/schema";
 import { requireMembership, requireUser } from "./auth";
 
 export interface TripMember {
@@ -77,7 +78,7 @@ export async function listMembers(tripId: string): Promise<TripMember[]> {
  * Starts with `requireMembership`, so a tripId from the URL can never be used
  * to read a trip the user is not in.
  */
-export async function getTripContext(tripId: string) {
+async function loadTripContext(tripId: string) {
     const { user, membership } = await requireMembership(tripId);
 
     const [trip] = await db.select().from(trips).where(eq(trips.id, tripId));
@@ -102,3 +103,44 @@ export async function existingMembership(tripId: string, userId: string) {
         .where(and(eq(memberships.tripId, tripId), eq(memberships.userId, userId)));
     return row ?? null;
 }
+
+/**
+ * `loadTripContext`, deduplicated per request.
+ *
+ * The trip layout, its `generateMetadata` and the page under it all need the
+ * same context. React's `cache` lets them share one membership check and one
+ * round of queries instead of repeating them; it never outlives the request,
+ * so no other user's session can read it.
+ */
+export const getTripContext = cache(loadTripContext);
+
+/**
+ * The counts the trip navigation shows as badges, keyed by nav item id.
+ *
+ * Journeys counts members who have entered at least one leg, activities the
+ * ones not cancelled, expenses every logged expense. Chat has no badge: a raw
+ * message total says nothing without read state, which the app does not keep.
+ *
+ * Starts with the cached `getTripContext`, so the membership check (invariant
+ * 5) is the layout's own and costs nothing extra. Three small counts, run in
+ * parallel.
+ */
+export const getNavCounts = cache(async (tripId: string) => {
+    await getTripContext(tripId);
+
+    const [[journeys], activityCount, expenseCount] = await Promise.all([
+        db
+            .select({ n: countDistinct(segments.membershipId) })
+            .from(segments)
+            .innerJoin(memberships, eq(memberships.id, segments.membershipId))
+            .where(eq(memberships.tripId, tripId)),
+        db.$count(activities, and(eq(activities.tripId, tripId), ne(activities.status, "cancelled"))),
+        db.$count(expenses, eq(expenses.tripId, tripId)),
+    ]);
+
+    return {
+        journeys: Number(journeys?.n ?? 0),
+        activities: activityCount,
+        expenses: expenseCount,
+    };
+});

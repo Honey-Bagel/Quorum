@@ -10,6 +10,8 @@ import { inviteUrl } from "@/lib/invite";
 import { InviteLink } from "@/components/InviteLink";
 import { Avatar } from "@/components/Avatar";
 
+export const metadata = { title: "Invite people" };
+
 export default async function InvitePage({
     params,
 }: {

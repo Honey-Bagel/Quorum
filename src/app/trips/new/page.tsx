@@ -15,7 +15,7 @@ export default async function NewTripPage() {
     if (!(await getSessionUser())) redirect("/sign-in?next=/trips/new");
 
     return (
-        <main id="main" className="min-h-screen p-5 sm:p-8">
+        <main id="main" className="q-app min-h-screen p-5 sm:p-8">
             <div className="mx-auto w-full max-w-[560px]">
                 <Link
                     href="/trips"

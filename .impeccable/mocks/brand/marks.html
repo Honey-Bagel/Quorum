@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quorum mark candidates</title>
+<style>
+    body { margin: 0; font-family: Inter, "Segoe UI", sans-serif; background: #faf9f6; color: #26241f; }
+    .row { display: grid; grid-template-columns: 200px repeat(3, 1fr); align-items: center; border-bottom: 1px solid #e6e2d9; }
+    .row > div { padding: 22px 24px; display: flex; align-items: center; gap: 18px; }
+    .label { font-size: 13px; font-weight: 600; color: #6e6a60; text-transform: uppercase; letter-spacing: .06em; }
+    .head > div { font-size: 18px; font-weight: 700; }
+    .head small { display: block; font-size: 13px; font-weight: 400; color: #6e6a60; margin-top: 4px; }
+    .dark { background: #191815; color: #ece8df; }
+    .tab { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e6e2d9; border-radius: 8px 8px 0 0; padding: 7px 12px; font-size: 13px; width: 190px; }
+    .word { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+    <defs>
+        <!-- A: the overlap window. Three journeys, and the band where all three are present. -->
+        <symbol id="mA" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="8" fill="#3f6034"/>
+            <rect x="11" y="6.5" width="11" height="19" rx="2" fill="#6f9a5f"/>
+            <rect x="5" y="9" width="17" height="3.6" rx="1.8" fill="#fff"/>
+            <rect x="11" y="14.2" width="16" height="3.6" rx="1.8" fill="#fff"/>
+            <rect x="7.5" y="19.4" width="15.5" height="3.6" rx="1.8" fill="#fff"/>
+        </symbol>
+        <!-- B: a drawn Q whose tail is a timeline bar. Keeps the current recognition. -->
+        <symbol id="mB" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="8" fill="#3f6034"/>
+            <circle cx="15" cy="15" r="7.6" fill="none" stroke="#fff" stroke-width="3.6"/>
+            <rect x="15.5" y="20.2" width="11" height="3.6" rx="1.8" fill="#fff"/>
+        </symbol>
+        <!-- C: quorum. Six seats in a ring, four taken: the threshold, met. -->
+        <symbol id="mC" viewBox="0 0 32 32">
+            <rect width="32" height="32" rx="8" fill="#3f6034"/>
+            <g fill="#fff">
+                <circle cx="16" cy="8" r="2.9"/>
+                <circle cx="22.9" cy="12" r="2.9"/>
+                <circle cx="22.9" cy="20" r="2.9"/>
+                <circle cx="16" cy="24" r="2.9"/>
+            </g>
+            <g fill="none" stroke="#a9c49c" stroke-width="1.6">
+                <circle cx="9.1" cy="20" r="2.3"/>
+                <circle cx="9.1" cy="12" r="2.3"/>
+            </g>
+        </symbol>
+    </defs>
+</svg>
+
+<div class="row head">
+    <div class="label">Candidate</div>
+    <div>A · Overlap window<small>Three journeys and the band where everyone is there</small></div>
+    <div>B · Drawn Q<small>The current letter, drawn with a timeline-bar tail</small></div>
+    <div>C · Quorum seats<small>Six seats, four taken: the threshold met</small></div>
+</div>
+<div class="row">
+    <div class="label">Favicon 16 · 32</div>
+    <div><svg width="16" height="16"><use href="#mA"/></svg><svg width="32" height="32"><use href="#mA"/></svg></div>
+    <div><svg width="16" height="16"><use href="#mB"/></svg><svg width="32" height="32"><use href="#mB"/></svg></div>
+    <div><svg width="16" height="16"><use href="#mC"/></svg><svg width="32" height="32"><use href="#mC"/></svg></div>
+</div>
+<div class="row">
+    <div class="label">Browser tab</div>
+    <div><span class="tab"><svg width="16" height="16"><use href="#mA"/></svg>Kumoricon 2026 · Quo…</span></div>
+    <div><span class="tab"><svg width="16" height="16"><use href="#mB"/></svg>Kumoricon 2026 · Quo…</span></div>
+    <div><span class="tab"><svg width="16" height="16"><use href="#mC"/></svg>Kumoricon 2026 · Quo…</span></div>
+</div>
+<div class="row">
+    <div class="label">Wordmark</div>
+    <div><span class="word"><svg width="34" height="34"><use href="#mA"/></svg>Quorum</span></div>
+    <div><span class="word"><svg width="34" height="34"><use href="#mB"/></svg>Quorum</span></div>
+    <div><span class="word"><svg width="34" height="34"><use href="#mC"/></svg>Quorum</span></div>
+</div>
+<div class="row dark">
+    <div class="label">On dark</div>
+    <div><span class="word"><svg width="34" height="34"><use href="#mA"/></svg>Quorum</span></div>
+    <div><span class="word"><svg width="34" height="34"><use href="#mB"/></svg>Quorum</span></div>
+    <div><span class="word"><svg width="34" height="34"><use href="#mC"/></svg>Quorum</span></div>
+</div>
+<div class="row">
+    <div class="label">App icon 96</div>
+    <div><svg width="96" height="96"><use href="#mA"/></svg></div>
+    <div><svg width="96" height="96"><use href="#mB"/></svg></div>
+    <div><svg width="96" height="96"><use href="#mC"/></svg></div>
+</div>
+</body>
+</html>

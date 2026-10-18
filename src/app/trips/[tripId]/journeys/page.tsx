@@ -28,6 +28,8 @@ import { db } from "@/db";
 import { trips } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
+export const metadata = { title: "Journeys" };
+
 export default async function JourneysPage({
     params,
 }: {

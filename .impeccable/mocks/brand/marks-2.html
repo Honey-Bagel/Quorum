@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quorum mark candidates, round 2</title>
+<style>
+    body { margin: 0; font-family: Inter, "Segoe UI", sans-serif; background: #faf9f6; color: #26241f; }
+    .row { display: grid; grid-template-columns: 170px repeat(4, 1fr); align-items: center; border-bottom: 1px solid #e6e2d9; }
+    .row > div { padding: 20px 20px; display: flex; align-items: center; gap: 16px; }
+    .label { font-size: 12px; font-weight: 600; color: #6e6a60; text-transform: uppercase; letter-spacing: .06em; }
+    .head > div { display: block; font-size: 17px; font-weight: 700; }
+    .head small { display: block; font-size: 12.5px; font-weight: 400; color: #6e6a60; margin-top: 4px; line-height: 1.4; }
+    .dark { background: #191815; color: #ece8df; }
+    .tab { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #e6e2d9; border-radius: 8px 8px 0 0; padding: 7px 12px; font-size: 13px; width: 170px; }
+    .word { display: inline-flex; align-items: center; gap: 9px; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+    .tile { width: 96px; height: 96px; border-radius: 22px; background: #fff; border: 1px solid #e6e2d9; display: grid; place-items: center; }
+    .dark .tile { background: #22201c; border-color: #34312b; }
+    .logo-e { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; display: inline-flex; align-items: flex-end; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+    <defs>
+        <!-- D: converging routes. Three journeys from different places meet at one point. -->
+        <symbol id="mD" viewBox="0 0 32 32">
+            <g fill="none" stroke-width="3.4" stroke-linecap="round">
+                <path d="M3.5 6.5 C 10 7, 14 10, 17.5 15.5" stroke="#6f9a5f"/>
+                <path d="M3.5 26 C 9 25, 13 23, 17 19.5" stroke="#9cb98d"/>
+                <path d="M28 3.5 C 25.5 8, 23.5 11.5, 20.5 15" stroke="#3f6034"/>
+            </g>
+            <circle cx="19" cy="17.6" r="4.4" fill="#3f6034"/>
+        </symbol>
+        <!-- F: overlap rings. Three people's time, and only the part all three share is filled. -->
+        <clipPath id="fB"><circle cx="20.2" cy="12.4" r="8.3"/></clipPath>
+        <clipPath id="fC"><circle cx="16" cy="19.6" r="8.3"/></clipPath>
+        <symbol id="mF" viewBox="0 0 32 32">
+            <g clip-path="url(#fB)"><circle cx="11.8" cy="12.4" r="8.3" fill="#3f6034" clip-path="url(#fC)"/></g>
+            <g fill="none" stroke="#3f6034" stroke-width="2.2">
+                <circle cx="11.8" cy="12.4" r="8.3"/>
+                <circle cx="20.2" cy="12.4" r="8.3"/>
+                <circle cx="16" cy="19.6" r="8.3"/>
+            </g>
+        </symbol>
+        <!-- E: a lowercase q whose descender turns into a timeline bar. -->
+        <symbol id="mE" viewBox="0 0 32 32">
+            <circle cx="13.5" cy="12.5" r="7" fill="none" stroke="#3f6034" stroke-width="4"/>
+            <path d="M20.5 6 V 22.5 A 4 4 0 0 0 24.5 26.5 H 28" fill="none" stroke="#3f6034" stroke-width="4" stroke-linecap="round"/>
+        </symbol>
+        <!-- G: window arc. A day ring; the heavy arc is the stretch when everyone is there. -->
+        <symbol id="mG" viewBox="0 0 32 32">
+            <circle cx="16" cy="16" r="11" fill="none" stroke="#c9dcc0" stroke-width="2.4"/>
+            <path d="M 16 5 A 11 11 0 0 1 26.4 19.6" fill="none" stroke="#3f6034" stroke-width="5.2" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="2.6" fill="#3f6034"/>
+        </symbol>
+    </defs>
+</svg>
+
+<div class="row head">
+    <div class="label">Candidate</div>
+    <div>D · Converging routes<small>Three journeys from different places meet at one point</small></div>
+    <div>E · The q<small>A wordmark whose q descender is a timeline bar</small></div>
+    <div>F · Overlap rings<small>Three people's time; only the shared part is filled</small></div>
+    <div>G · Window arc<small>A day ring; the heavy arc is when everyone is there</small></div>
+</div>
+<div class="row">
+    <div class="label">Favicon 16 · 32</div>
+    <div><svg width="16" height="16"><use href="#mD"/></svg><svg width="32" height="32"><use href="#mD"/></svg></div>
+    <div><svg width="16" height="16"><use href="#mE"/></svg><svg width="32" height="32"><use href="#mE"/></svg></div>
+    <div><svg width="16" height="16"><use href="#mF"/></svg><svg width="32" height="32"><use href="#mF"/></svg></div>
+    <div><svg width="16" height="16"><use href="#mG"/></svg><svg width="32" height="32"><use href="#mG"/></svg></div>
+</div>
+<div class="row">
+    <div class="label">Browser tab</div>
+    <div><span class="tab"><svg width="16" height="16"><use href="#mD"/></svg>Kumoricon 2026 · Q…</span></div>
+    <div><span class="tab"><svg width="16" height="16"><use href="#mE"/></svg>Kumoricon 2026 · Q…</span></div>
+    <div><span class="tab"><svg width="16" height="16"><use href="#mF"/></svg>Kumoricon 2026 · Q…</span></div>
+    <div><span class="tab"><svg width="16" height="16"><use href="#mG"/></svg>Kumoricon 2026 · Q…</span></div>
+</div>
+<div class="row">
+    <div class="label">Wordmark</div>
+    <div><span class="word"><svg width="30" height="30"><use href="#mD"/></svg>Quorum</span></div>
+    <div><span class="logo-e"><svg width="30" height="30" style="margin-right:-1px;transform:translateY(5px)"><use href="#mE"/></svg>uorum</span></div>
+    <div><span class="word"><svg width="30" height="30"><use href="#mF"/></svg>Quorum</span></div>
+    <div><span class="word"><svg width="30" height="30"><use href="#mG"/></svg>Quorum</span></div>
+</div>
+<div class="row dark">
+    <div class="label">On dark</div>
+    <div><span class="word"><svg width="30" height="30"><use href="#mD"/></svg>Quorum</span></div>
+    <div><span class="logo-e"><svg width="30" height="30" style="margin-right:-1px;transform:translateY(5px)"><use href="#mE"/></svg>uorum</span></div>
+    <div><span class="word"><svg width="30" height="30"><use href="#mF"/></svg>Quorum</span></div>
+    <div><span class="word"><svg width="30" height="30"><use href="#mG"/></svg>Quorum</span></div>
+</div>
+<div class="row">
+    <div class="label">App icon</div>
+    <div><span class="tile"><svg width="60" height="60"><use href="#mD"/></svg></span></div>
+    <div><span class="tile"><svg width="60" height="60"><use href="#mE"/></svg></span></div>
+    <div><span class="tile"><svg width="60" height="60"><use href="#mF"/></svg></span></div>
+    <div><span class="tile"><svg width="60" height="60"><use href="#mG"/></svg></span></div>
+</div>
+</body>
+</html>

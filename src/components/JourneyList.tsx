@@ -495,7 +495,7 @@ function JourneyRowView({
                         type="button"
                         onClick={() => onAddCost(primary)}
                         className="q-btn q-btn-secondary !py-1.5 !px-3 !text-[13px]
-                                   !bg-[var(--primary-tint)] !border-[#cbdcc5] !text-[var(--primary)]"
+                                   !bg-[var(--primary-tint)] !border-[var(--primary-line)] !text-[var(--primary)]"
                     >
                         Add cost
                     </button>
@@ -617,7 +617,7 @@ function JourneyCard({
                     onClick={() => onEdit(primary)}
                     className={`q-btn q-btn-secondary flex-1 !text-[13px] ${
                         j.totalCostCents === null
-                            ? "!bg-[var(--primary-tint)] !border-[#cbdcc5] !text-[var(--primary)]"
+                            ? "!bg-[var(--primary-tint)] !border-[var(--primary-line)] !text-[var(--primary)]"
                             : ""
                     }`}
                 >

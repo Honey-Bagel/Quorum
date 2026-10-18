@@ -12,6 +12,8 @@ import { trips } from "@/db/schema";
 import { listLodging } from "@/lib/lodging";
 import { LodgingList, type LodgingView } from "@/components/LodgingList";
 
+export const metadata = { title: "Lodging" };
+
 export default async function LodgingPage({
     params,
 }: {

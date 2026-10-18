@@ -15,7 +15,8 @@
  * destination zone. No zone logic lives in this component.
  */
 
-import { CalendarCheck, Check, CircleAlert, Tag, Users, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, CalendarCheck, Check, CircleAlert, Tag, Users, type LucideIcon } from "lucide-react";
 import { duration, money } from "@/lib/format";
 import type { CostModel } from "@/lib/overview";
 import type { TimelineModel } from "@/lib/journeys";
@@ -64,6 +65,7 @@ export function TripStats({
             className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
         >
             <EveryoneHereCard
+                tripId={tripId}
                 timeline={timeline}
                 windowRange={windowRange}
                 memberCount={memberCount}
@@ -74,25 +76,33 @@ export function TripStats({
                 rosterSize={memberCount}
                 shortfallIsAttributable={shortfallIsAttributable}
             />
-            <CostSpreadCard cost={cost} />
-            <DeadlineCard deadline={deadline} />
+            <CostSpreadCard tripId={tripId} cost={cost} />
+            <DeadlineCard tripId={tripId} deadline={deadline} />
         </section>
     );
 }
 
 /* --- Card chrome --------------------------------------------------------- */
 
+/**
+ * One stat card. The four sit in a row that stretches to its tallest member
+ * (the Quorum card, which carries the pledge action), so every card ends in a
+ * footer pinned to the bottom: the cards share one anatomy — figure, caption,
+ * divider, action — instead of three of them trailing empty space.
+ */
 function StatCard({
     label,
     icon: Icon,
+    footer,
     children,
 }: {
     label: string;
     icon: LucideIcon;
+    footer?: { href: string; label: string };
     children: React.ReactNode;
 }) {
     return (
-        <div className="q-card p-5">
+        <div className="q-card p-5 flex flex-col">
             <div className="flex items-start justify-between gap-3">
                 <p className="q-stat-label">{label}</p>
                 <span className="text-[var(--text-muted)] shrink-0">
@@ -100,6 +110,22 @@ function StatCard({
                 </span>
             </div>
             {children}
+            {footer && (
+                <div className="mt-auto pt-4">
+                    <Link
+                        href={footer.href}
+                        className="flex items-center justify-between gap-2 pt-4 border-t border-[var(--border)] text-[13px] font-medium text-[var(--primary)] hover:text-[var(--primary-hover)] group"
+                    >
+                        {footer.label}
+                        <ArrowRight
+                            size={15}
+                            strokeWidth={1.75}
+                            className="shrink-0 transition-transform group-hover:translate-x-0.5"
+                            aria-hidden="true"
+                        />
+                    </Link>
+                </div>
+            )}
         </div>
     );
 }
@@ -116,10 +142,12 @@ function PendingFigure({ children }: { children: React.ReactNode }) {
 /* --- Everyone here ------------------------------------------------------- */
 
 function EveryoneHereCard({
+    tripId,
     timeline,
     windowRange,
     memberCount,
 }: {
+    tripId: string;
     timeline: TimelineModel | null;
     windowRange: string | null;
     memberCount: number;
@@ -127,7 +155,11 @@ function EveryoneHereCard({
     const window = timeline?.overlap.window ?? null;
 
     return (
-        <StatCard label="Everyone here" icon={Users}>
+        <StatCard
+            label="Everyone here"
+            icon={Users}
+            footer={{ href: `/trips/${tripId}/journeys`, label: "Who arrives when" }}
+        >
             {window ? (
                 <>
                     <p className="q-stat-figure mt-2.5">{duration(window.hours)}</p>
@@ -174,11 +206,15 @@ function EveryoneHereCard({
  * so it says explicitly when the figure is still partial rather than letting an
  * incomplete spread pass as the real one.
  */
-function CostSpreadCard({ cost }: { cost: CostModel }) {
+function CostSpreadCard({ tripId, cost }: { tripId: string; cost: CostModel }) {
     const incomplete = cost.incompleteNames.length > 0;
 
     return (
-        <StatCard label="Cost spread" icon={Tag}>
+        <StatCard
+            label="Cost spread"
+            icon={Tag}
+            footer={{ href: `/trips/${tripId}/balance`, label: "What each person carries" }}
+        >
             {cost.hasAnyCost ? (
                 <>
                     <p className="q-stat-figure mt-2.5 tabular">
@@ -233,9 +269,13 @@ function CostSpreadCard({ cost }: { cost: CostModel }) {
  * Invariant 6: the passed-and-unmet state carries an icon and a sentence, not
  * a red number.
  */
-function DeadlineCard({ deadline }: { deadline: DeadlineView | null }) {
+function DeadlineCard({ tripId, deadline }: { tripId: string; deadline: DeadlineView | null }) {
     return (
-        <StatCard label="Decide by" icon={CalendarCheck}>
+        <StatCard
+            label="Decide by"
+            icon={CalendarCheck}
+            footer={{ href: `/trips/${tripId}/settings`, label: "Deadline settings" }}
+        >
             {deadline ? (
                 <>
                     <p className="q-stat-figure mt-2.5 tabular">{deadline.short}</p>

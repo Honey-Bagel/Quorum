@@ -1,0 +1,216 @@
+{
+    "title": "Landing page: choose the structure",
+    "question": "Same Quorum world in all three (warm off-white, forest green, real components rendered from the real solvers). No image model is available on the OpenAI key, so these are layout schematics and the build is code-led. Pick the composition, steer it, or re-roll.",
+    "options": [
+        {
+            "id": "arrivals-board",
+            "label": "The arrivals board",
+            "kicker": "THE ROLL",
+            "lineage": "airport arrivals boards, set in Quorum's own table grammar",
+            "thesis": "Six friends ranked by when they land; the window and the cost gap compute in the board's total rows.",
+            "palette": [
+                "#faf9f6",
+                "#ffffff",
+                "#3f6034",
+                "#26241f",
+                "#8a5a00"
+            ],
+            "materials": [
+                "real Quorum table rows",
+                "tabular figures",
+                "pastel member avatars"
+            ],
+            "viewport": "Headline and Start a trip on the left; on the right a six-row board (name, from, lands, what it cost) closing on two computed totals: Everyone here 32h, and $1,242 between most and least.",
+            "risk": "Arrival times lead, so the burden pillar reads second unless the cost column carries real weight.",
+            "raised": [
+                {
+                    "from": "split-flap concourse board",
+                    "raise": "The board is the whole composition: rows ranked by time, columns that never move, each row settling once on load like a flap."
+                },
+                {
+                    "from": "variable-font specimen",
+                    "raise": "One control drives the whole board live: toggling Maya's earlier flight recomputes the window and every total in place."
+                }
+            ],
+            "wireframe": {
+                "cols": 12,
+                "rows": 10,
+                "regions": [
+                    {
+                        "label": "top bar",
+                        "x": 0,
+                        "y": 0,
+                        "w": 12,
+                        "h": 1
+                    },
+                    {
+                        "label": "headline + Start a trip",
+                        "x": 0,
+                        "y": 1,
+                        "w": 5,
+                        "h": 5
+                    },
+                    {
+                        "label": "arrivals board: 6 rows by landing time",
+                        "x": 5,
+                        "y": 1,
+                        "w": 7,
+                        "h": 6,
+                        "accent": true
+                    },
+                    {
+                        "label": "totals: window 32h · spread $1,242",
+                        "x": 5,
+                        "y": 7,
+                        "w": 7,
+                        "h": 1,
+                        "accent": true
+                    },
+                    {
+                        "label": "burden · overlap · pledge sections",
+                        "x": 0,
+                        "y": 8,
+                        "w": 12,
+                        "h": 2
+                    }
+                ]
+            }
+        },
+        {
+            "id": "product-full-size",
+            "label": "The product, full size",
+            "lineage": "Linear-style real product shot",
+            "thesis": "The real trip overview fills the fold, with three pinned callouts naming what Quorum computed.",
+            "palette": [
+                "#faf9f6",
+                "#ffffff",
+                "#3f6034",
+                "#26241f",
+                "#f2f0ea"
+            ],
+            "materials": [
+                "the real Overview screen",
+                "hairline callout leaders",
+                "tabular figures"
+            ],
+            "viewport": "Centered headline and Start a trip, then the Kumoricon overview in an app frame bleeding off the bottom edge, callouts pinned to the 32h window chip, the 5-of-4 quorum count and the $1,242 spread.",
+            "risk": "A dense dashboard can read as another app to manage before the idea lands.",
+            "wireframe": {
+                "cols": 12,
+                "rows": 10,
+                "regions": [
+                    {
+                        "label": "top bar",
+                        "x": 0,
+                        "y": 0,
+                        "w": 12,
+                        "h": 1
+                    },
+                    {
+                        "label": "centered headline + CTAs",
+                        "x": 3,
+                        "y": 1,
+                        "w": 6,
+                        "h": 3
+                    },
+                    {
+                        "label": "real Overview screen, bleeding off the fold",
+                        "x": 1,
+                        "y": 4,
+                        "w": 10,
+                        "h": 6,
+                        "accent": true
+                    },
+                    {
+                        "label": "callout",
+                        "x": 0,
+                        "y": 5,
+                        "w": 2,
+                        "h": 1
+                    },
+                    {
+                        "label": "callout",
+                        "x": 10,
+                        "y": 6,
+                        "w": 2,
+                        "h": 1
+                    },
+                    {
+                        "label": "callout",
+                        "x": 10,
+                        "y": 8,
+                        "w": 2,
+                        "h": 1
+                    }
+                ]
+            }
+        },
+        {
+            "id": "thread-to-trip",
+            "label": "From the thread to the trip",
+            "lineage": "the group chat it replaces",
+            "thesis": "A scrolled-away group chat on the left resolves into Quorum's three computed answers on the right.",
+            "palette": [
+                "#faf9f6",
+                "#ffffff",
+                "#3f6034",
+                "#26241f",
+                "#6e6a60"
+            ],
+            "materials": [
+                "a generic chat thread in muted grey",
+                "Quorum stat cards",
+                "one connecting arrow"
+            ],
+            "viewport": "Headline across the top; left, six unanswered chat messages; right, the same facts answered as three cards: Everyone here 32h, Quorum 5 of 4, Spread $1,242.",
+            "risk": "Half the first viewport shows the problem, not the product.",
+            "wireframe": {
+                "cols": 12,
+                "rows": 10,
+                "regions": [
+                    {
+                        "label": "top bar",
+                        "x": 0,
+                        "y": 0,
+                        "w": 12,
+                        "h": 1
+                    },
+                    {
+                        "label": "headline + Start a trip",
+                        "x": 0,
+                        "y": 1,
+                        "w": 8,
+                        "h": 2
+                    },
+                    {
+                        "label": "group chat, scrolled away",
+                        "x": 0,
+                        "y": 3,
+                        "w": 5,
+                        "h": 6
+                    },
+                    {
+                        "label": "→",
+                        "x": 5,
+                        "y": 5,
+                        "w": 1,
+                        "h": 1
+                    },
+                    {
+                        "label": "3 computed answers: window · quorum · spread",
+                        "x": 6,
+                        "y": 3,
+                        "w": 6,
+                        "h": 6,
+                        "accent": true
+                    }
+                ]
+            }
+        }
+    ],
+    "reroll": true,
+    "buildPath": {
+        "value": "code"
+    },
+    "steer": true
+}

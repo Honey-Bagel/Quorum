@@ -8,6 +8,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
+import { Wordmark } from "@/components/BrandMark";
 import { SignInForm } from "./SignInForm";
 
 export const metadata = { title: "Sign in · Quorum" };
@@ -23,12 +24,9 @@ export default async function SignInPage({
 
     return (
         <div className="q-card p-7">
-            <div className="q-wordmark mb-6 p-0">
-                <span className="q-wordmark-badge" aria-hidden="true">
-                    Q
-                </span>
-                <span className="q-wordmark-text">Quorum</span>
-            </div>
+            <Link href="/" className="inline-flex mb-6 rounded-md" aria-label="Quorum home">
+                <Wordmark />
+            </Link>
 
             <h1 className="text-[22px] font-semibold tracking-[-0.01em]">Sign in</h1>
             <p className="q-caption mt-1.5 mb-6">
@@ -38,7 +36,9 @@ export default async function SignInPage({
             {error && (
                 <p role="alert" className="q-form-error mb-5">
                     <CircleAlert size={16} strokeWidth={1.75} className="shrink-0 mt-px" aria-hidden="true" />
-                    <span>{decodeURIComponent(error)}</span>
+                    {/* Already decoded by Next. Decoding again threw on any
+                        "%" in the message and turned the page into a 500. */}
+                    <span>{error}</span>
                 </p>
             )}
 

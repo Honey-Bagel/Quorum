@@ -18,6 +18,16 @@ export function memberTone(colorIndex: number) {
     return `var(--member-${clamped})`;
 }
 
+/**
+ * The same pastels as literal hex, for renderers with no stylesheet (the
+ * link-preview image). Mirrors `--member-1`…`--member-6` in globals.css.
+ */
+const MEMBER_HEX = ["#cfe3d4", "#dcd3ee", "#f6d3cb", "#fae6c0", "#cfe0f2", "#f3d7e6"];
+
+export function memberToneHex(colorIndex: number) {
+    return MEMBER_HEX[(((colorIndex - 1) % 6) + 6) % 6];
+}
+
 /** "Maya Chen" -> "MC". Falls back to the first two characters. */
 export function initialsOf(displayName: string) {
     const words = displayName.trim().split(/\s+/).filter(Boolean);

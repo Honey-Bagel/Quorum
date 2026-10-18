@@ -254,6 +254,9 @@ export function ActivitiesScreen({
 
 /* --- OverlapStrip -------------------------------------------------------- */
 
+/** Closer than this along the strip (percent of its width), labels share a row and collide. */
+const PIN_LABEL_GAP_PCT = 24;
+
 /**
  * The slim presence band with a pin per activity.
  *
@@ -277,7 +280,7 @@ function OverlapStrip({
 }) {
     const span = strip.range.end - strip.range.start;
 
-    const pins = activities
+    const placed = activities
         .filter((a): a is ActivityView & { startsAtMs: number } => a.startsAtMs !== null)
         .map((a) => ({
             id: a.id,
@@ -288,7 +291,21 @@ function OverlapStrip({
                 span > 0
                     ? Math.min(100, Math.max(0, ((a.startsAtMs - strip.range.start) / span) * 100))
                     : 0,
-        }));
+        }))
+        .sort((a, b) => a.left - b.left);
+
+    // Up to three label rows. Each pin takes the first row where its label
+    // clears the previous one, so "Group dinner" and "Karaoke" three hours
+    // apart stay readable instead of printing over each other — at phone
+    // width too, where the strip is a third as wide. Past three, the last row
+    // is shared; the cards below always list every activity in full.
+    const lastInLane = [-Infinity, -Infinity, -Infinity];
+    const pins = placed.map((p) => {
+        const free = lastInLane.findIndex((last) => p.left - last >= PIN_LABEL_GAP_PCT);
+        const lane = free === -1 ? lastInLane.length - 1 : free;
+        lastInLane[lane] = p.left;
+        return { ...p, lane };
+    });
 
     const band =
         strip.window && span > 0
@@ -327,21 +344,42 @@ function OverlapStrip({
                 role="group"
                 aria-label="Presence timeline, scrollable horizontally"
             >
-                <div className="min-w-[620px]">
+                <div className="min-w-[300px] sm:min-w-[620px]">
                     {/* Day headers, positioned from real zone offsets. */}
                     <div className="relative h-5 mb-3">
-                        {strip.days.map((d) => (
-                            <span
-                                key={d.label}
-                                className="absolute text-[13px] text-[var(--text-muted)] tabular -translate-x-1/2 whitespace-nowrap"
-                                style={{ left: `${d.fraction * 100}%` }}
-                            >
-                                {d.label}
-                            </span>
-                        ))}
+                        {/* A partial first day (the strip starts at the first
+                            arrival) leaves its tick very close to the next one;
+                            at phone width the two labels printed over each
+                            other. Drop a label that would crowd the next. */}
+                        {strip.days
+                            .filter(
+                                (d, i, all) =>
+                                    i === all.length - 1 ||
+                                    all[i + 1].fraction - d.fraction >= 0.12,
+                            )
+                            .map((d) => (
+                                <span
+                                    key={d.label}
+                                    className="absolute text-[13px] text-[var(--text-muted)] tabular whitespace-nowrap"
+                                    style={{
+                                        left: `${d.fraction * 100}%`,
+                                        // Centred on its tick, except at the edges,
+                                        // where centring pushed half the label out of
+                                        // the card ("ı 12").
+                                        transform:
+                                            d.fraction < 0.05
+                                                ? "none"
+                                                : d.fraction > 0.95
+                                                  ? "translateX(-100%)"
+                                                  : "translateX(-50%)",
+                                    }}
+                                >
+                                    {d.label}
+                                </span>
+                            ))}
                     </div>
 
-                    <div className="relative h-[76px]">
+                    <div className="relative h-[124px]">
                         {band && (
                             <div
                                 className="q-overlap-band"
@@ -361,9 +399,11 @@ function OverlapStrip({
                             >
                                 <span
                                     className={`whitespace-nowrap inline-flex items-center gap-1 ${
+                                        p.lane === 2 ? "mt-16" : p.lane === 1 ? "mt-8" : ""
+                                    } ${
                                         p.outside
                                             ? "q-tag q-tag-warning !text-[12px] !px-2.5 !py-1"
-                                            : "bg-[var(--primary)] text-white text-[12px] font-semibold px-2.5 py-1 rounded-md"
+                                            : "bg-[var(--primary)] text-[var(--on-primary)] text-[12px] font-semibold px-2.5 py-1 rounded-md"
                                     }`}
                                 >
                                     {p.outside && (

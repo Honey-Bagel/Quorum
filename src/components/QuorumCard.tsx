@@ -27,7 +27,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, CircleAlert, UserCheck } from "lucide-react";
+import { ArrowRight, Check, CircleAlert, UserCheck } from "lucide-react";
 import type { PublicQuorumView } from "@/lib/quorum";
 import { PledgeDialog } from "@/components/PledgeDialog";
 
@@ -99,57 +99,65 @@ export function QuorumCard({
                 <StateCounts quorum={quorum} />
             </p>
 
-            <div className="mt-4 pt-4 border-t border-[var(--border)] flex flex-wrap items-center gap-2">
-                <button
-                    type="button"
-                    className="q-btn q-btn-secondary !py-2 !px-3 text-[13px]"
-                    onClick={() => setDialogKey((k) => (k ?? 0) + 1)}
-                >
-                    {viewer?.state === "pledged"
-                        ? "Change pledge"
-                        : viewer?.state === "committed"
-                          ? "Update commitment"
-                          : "I'm in, if…"}
-                </button>
+            {/* The reader's own standing. Their threshold is the one number
+                they are allowed to see, because it is theirs. */}
+            {viewer?.state === "pledged" && typeof viewer.thresholdCount === "number" && (
+                <p className="q-caption mt-1 tabular">
+                    {viewer.role === "pledged_satisfied" ? (
+                        <span className="inline-flex items-center gap-1.5 text-[var(--success)] font-medium">
+                            <Check size={14} strokeWidth={2} aria-hidden="true" />
+                            your pledge of {viewer.thresholdCount} is met
+                        </span>
+                    ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                            <CircleAlert
+                                size={14}
+                                strokeWidth={1.75}
+                                className="text-[var(--warning)]"
+                                aria-hidden="true"
+                            />
+                            yours needs {viewer.shortBy} more
+                        </span>
+                    )}
+                </p>
+            )}
 
-                {/* The reader's own standing. Their threshold is the one number
-                    they are allowed to see, because it is theirs. */}
-                {viewer?.state === "pledged" && typeof viewer.thresholdCount === "number" && (
-                    <span className="q-caption tabular">
-                        {viewer.role === "pledged_satisfied" ? (
-                            <span className="inline-flex items-center gap-1.5 text-[var(--success)] font-medium">
-                                <Check size={14} strokeWidth={2} aria-hidden="true" />
-                                your pledge of {viewer.thresholdCount} is met
-                            </span>
-                        ) : (
-                            <span className="inline-flex items-center gap-1.5">
-                                <CircleAlert
-                                    size={14}
-                                    strokeWidth={1.75}
-                                    className="text-[var(--warning)]"
-                                    aria-hidden="true"
-                                />
-                                yours needs {viewer.shortBy} more
-                            </span>
-                        )}
-                    </span>
-                )}
+            {viewer?.state === "committed" && (
+                <p className="q-caption mt-1 inline-flex items-center gap-1.5 text-[var(--success)] font-medium">
+                    <Check size={14} strokeWidth={2} aria-hidden="true" />
+                    you are booked
+                </p>
+            )}
 
-                {viewer?.state === "committed" && (
-                    <span className="q-caption inline-flex items-center gap-1.5 text-[var(--success)] font-medium">
-                        <Check size={14} strokeWidth={2} aria-hidden="true" />
-                        you are booked
-                    </span>
-                )}
-
-                {viewer?.state === "out" && <span className="q-caption">you are out</span>}
-            </div>
+            {viewer?.state === "out" && <p className="q-caption mt-1">you are out</p>}
 
             {!hasPledges && quorum.committedCount === 0 && (
                 <p className="q-hint">
                     A pledge says &ldquo;I book if N others do&rdquo;. Nobody has to go first.
                 </p>
             )}
+
+            {/* The action is the card's footer, in the same form as the other
+                stat cards' footers so the four dividers line up. The spacer
+                keeps a gap above it when the card is not stretched. */}
+            <div className="h-4 shrink-0" aria-hidden="true" />
+            <button
+                type="button"
+                className="mt-auto flex w-full items-center justify-between gap-2 pt-4 border-t border-[var(--border)] text-left text-[13px] font-medium text-[var(--primary)] hover:text-[var(--primary-hover)] group"
+                onClick={() => setDialogKey((k) => (k ?? 0) + 1)}
+            >
+                {viewer?.state === "pledged"
+                    ? "Change pledge"
+                    : viewer?.state === "committed"
+                      ? "Update commitment"
+                      : "I'm in, if…"}
+                <ArrowRight
+                    size={15}
+                    strokeWidth={1.75}
+                    className="shrink-0 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                />
+            </button>
 
             {dialogKey !== null && (
                 <PledgeDialog
@@ -227,14 +235,29 @@ function PendingCaption({
 }
 
 /** "2 committed · 1 pledged · 1 out", omitting whatever is zero. */
+/**
+ * "2 booked · 3 pledged · 1 interested". "Booked", not "committed": it is the
+ * word the roster, the invite page and the landing page all use for the same
+ * state. Each count stays on one line with its label, so a narrow card wraps
+ * between items, never between "1" and "interested".
+ */
 function StateCounts({ quorum }: { quorum: PublicQuorumView }) {
     const parts: string[] = [];
 
-    if (quorum.committedCount > 0) parts.push(`${quorum.committedCount} committed`);
+    if (quorum.committedCount > 0) parts.push(`${quorum.committedCount} booked`);
     if (quorum.pledgeCount > 0) parts.push(`${quorum.pledgeCount} pledged`);
     if (quorum.interestedCount > 0) parts.push(`${quorum.interestedCount} interested`);
     if (quorum.outCount > 0) parts.push(`${quorum.outCount} out`);
 
     if (parts.length === 0) return <>Nobody has said yet</>;
-    return <>{parts.join(" · ")}</>;
+    return (
+        <>
+            {parts.map((p, i) => (
+                <span key={p} className="whitespace-nowrap">
+                    {i > 0 && " · "}
+                    {p}
+                </span>
+            ))}
+        </>
+    );
 }

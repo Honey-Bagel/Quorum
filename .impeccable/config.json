@@ -15,6 +15,18 @@
         "value": "4px solid var(--warning)",
         "createdAt": "2026-09-15T01:54:59.891Z",
         "reason": "DESIGN.md Color: 'Amber means the overlap engine has flagged something, never decoration' and the accessibility constraint requires no state encoded in color alone. The left border is a non-color-dependent structural carrier on the overlap warning banner, present in the approved comps (.impeccable/mocks/screen-1-overview.png). Single semantic use, not a decorative card accent."
+      },
+      {
+        "rule": "side-tab",
+        "value": "4px solid var(--danger)",
+        "createdAt": "2026-10-18T03:07:04.515Z",
+        "reason": "Claude: pre-existing .q-banner-danger mirrors the approved .q-banner-warning left rule (already ignored in config); structural carrier beside icon + text, invariant 6"
+      },
+      {
+        "rule": "layout-transition",
+        "value": "transition: width",
+        "createdAt": "2026-10-18T03:07:04.815Z",
+        "reason": "Claude: false positive, the match is inside a comment in .q-burden-track explaining that there is deliberately no width transition"
       }
     ]
   }

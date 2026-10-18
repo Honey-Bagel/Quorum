@@ -385,7 +385,7 @@ function SystemCard({ tripId, message: m }: { tripId: string; message: ChatMessa
 
     return (
         <div className="q-system-card ml-0 sm:ml-[44px]" role="status">
-            <span className="w-9 h-9 rounded-lg grid place-items-center shrink-0 bg-[var(--primary)] text-white">
+            <span className="w-9 h-9 rounded-lg grid place-items-center shrink-0 bg-[var(--primary)] text-[var(--on-primary)]">
                 <Icon size={19} strokeWidth={1.75} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">

@@ -1,0 +1,6 @@
+{
+    "approved": true,
+    "approvedAt": "2026-10-17",
+    "origin": "Real render of the running app (Playwright, prefers-color-scheme: dark) against the seeded demo trip. Not generated.",
+    "surface": "App-only dark theme, .q-app scope in src/app/globals.css"
+}

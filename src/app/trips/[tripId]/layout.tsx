@@ -6,13 +6,39 @@
  * the URL never reaches a query without it.
  */
 
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { NotAMemberError, NotAuthenticatedError } from "@/lib/auth";
-import { getTripContext } from "@/lib/trips";
+import { getNavCounts, getTripContext } from "@/lib/trips";
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
 import { MobileTabBar } from "@/components/TripNav";
 import { PageLabel } from "@/components/PageLabel";
+
+/**
+ * "Journeys · Kumoricon 2026 · Quorum", so tabs and history tell trips and
+ * sections apart. Overview takes the default. `getTripContext` is cached per
+ * request, so this shares the layout's membership check rather than adding
+ * one; a visitor without access gets the same title as a missing trip.
+ */
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ tripId: string }>;
+}): Promise<Metadata> {
+    const { tripId } = await params;
+    try {
+        const { trip } = await getTripContext(tripId);
+        return {
+            title: {
+                default: `${trip.name} · Quorum`,
+                template: `%s · ${trip.name} · Quorum`,
+            },
+        };
+    } catch {
+        return { title: "Quorum" };
+    }
+}
 
 export default async function TripLayout({
     children,
@@ -27,6 +53,11 @@ export default async function TripLayout({
     // try block rather than inside its catch, where they would be swallowed.
     let ctx: Awaited<ReturnType<typeof getTripContext>> | null = null;
     let outcome: "ok" | "signed-out" | "no-access" = "ok";
+
+    // Started alongside the context so the badges cost no extra round trip.
+    // It runs the same cached membership check; a reader without access gets
+    // null here and the not-found page below, never a count.
+    const countsPromise = getNavCounts(tripId).catch(() => null);
 
     try {
         ctx = await getTripContext(tripId);
@@ -45,6 +76,7 @@ export default async function TripLayout({
     if (outcome === "no-access" || !ctx) notFound();
 
     const { trip, members, membership, user } = ctx;
+    const counts = (await countsPromise) ?? undefined;
     const viewer = members.find((m) => m.userId === user.id) ?? {
         membershipId: membership.id,
         userId: user.id,
@@ -57,12 +89,13 @@ export default async function TripLayout({
     };
 
     return (
-        <div className="q-shell">
+        <div className="q-shell q-app">
             <Sidebar
                 tripId={trip.id}
                 tripName={trip.name}
                 members={members}
                 viewer={viewer}
+                counts={counts}
             />
 
             <div className="q-main">
@@ -78,7 +111,7 @@ export default async function TripLayout({
                 </main>
             </div>
 
-            <MobileTabBar tripId={trip.id} />
+            <MobileTabBar tripId={trip.id} counts={counts} />
         </div>
     );
 }

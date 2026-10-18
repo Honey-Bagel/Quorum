@@ -22,7 +22,7 @@ export default async function TripsPage({
     const [trips, { left }] = await Promise.all([listMyTrips(), searchParams]);
 
     return (
-        <main id="main" className="min-h-screen p-5 sm:p-8">
+        <main id="main" className="q-app min-h-screen p-5 sm:p-8">
             <div className="mx-auto w-full max-w-[720px]">
                 {left && (
                     <div className="q-system-card mb-6" role="status">

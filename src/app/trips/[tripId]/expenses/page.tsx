@@ -25,6 +25,8 @@ import {
 import { inZone } from "@/lib/format";
 import { ExpenseList, type ExpenseView } from "@/components/ExpenseList";
 
+export const metadata = { title: "Expenses" };
+
 export default async function ExpensesPage({
     params,
 }: {

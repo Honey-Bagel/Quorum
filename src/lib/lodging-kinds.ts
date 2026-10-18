@@ -1,5 +1,6 @@
 /**
- * The lodging kinds, and the one rule about which of them costs money.
+ * The lodging kinds, the one rule about which of them costs money, and the
+ * per-member lodging model `computeBurden` reads.
  *
  * Deliberately separate from `lodging.ts`: that module imports the database,
  * and the entry dialog is a client component. Importing the kinds from there
@@ -36,3 +37,54 @@ export const LODGING_KINDS: { value: LodgingKind; label: string; hint: string }[
     { value: "home", label: "Lives locally", hint: "No lodging cost." },
     { value: "hosted", label: "Staying with someone", hint: "No lodging cost." },
 ];
+
+/* --- Per-member lodging model -------------------------------------------- */
+
+export interface LodgingRow {
+    id: string;
+    membershipId: string;
+    displayName: string;
+    colorIndex: number;
+    kind: LodgingKind;
+    /** Only meaningful when `kindTakesCost(kind)`. Null = not reported yet. */
+    costCents: number | null;
+    nights: number | null;
+    notes: string | null;
+}
+
+/** One entry per member, with `lodging` null for anyone who has not said. */
+export interface MemberLodging {
+    membershipId: string;
+    userId: string;
+    displayName: string;
+    colorIndex: number;
+    lodging: LodgingRow | null;
+}
+
+/**
+ * The per-member lodging cents `computeBurden` consumes.
+ *
+ * A member with no entry, or one whose kind carries no separate cost,
+ * contributes 0 — not because lodging was free, but because nothing personal
+ * is owed on it. `lodgingUnreported` names the members whose 0 is a gap, so
+ * the screen can say the total is still incomplete instead of implying it.
+ */
+export function lodgingCentsByMember(rows: MemberLodging[]): Record<string, number> {
+    const out: Record<string, number> = {};
+
+    for (const r of rows) {
+        const l = r.lodging;
+        out[r.membershipId] =
+            l && kindTakesCost(l.kind) && typeof l.costCents === "number" ? l.costCents : 0;
+    }
+
+    return out;
+}
+
+/** Members who have not answered, or who owe a figure they have not given. */
+export function lodgingUnreported(rows: MemberLodging[]): MemberLodging[] {
+    return rows.filter((r) => {
+        if (!r.lodging) return true;
+        return kindTakesCost(r.lodging.kind) && r.lodging.costCents === null;
+    });
+}
