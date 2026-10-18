@@ -40,14 +40,56 @@ before writing framework code. Three things that have caught sessions so far:
 
 ## Where the project stands
 
-**Weeks 1-7 are done. Week 8 is next** — conditional commitment and the
-deadline countdown. Design doc § 7 has the milestone; there is no written
-brief for it yet.
+**All ten weeks are built, plus Activities and Chat.** PLAN.md's six phases are
+complete and recorded there with the decisions behind each. All seven approved
+comps in `mockups/` are real screens.
 
-Verified at handoff time: **185 tests passing, typecheck clean, lint clean,
-production build succeeds, all 13 tables live in Supabase.** The database
-contains 1 user, 1 membership ("PP Meetup", Portland), 0 segments — a live
-check ran against it this session and cleaned up after itself.
+Verified at handoff time: **283 tests passing in 14 files, typecheck clean,
+lint clean.**
+
+**NOT verified: anything against a live database.** The Supabase project is
+unreachable — `ahkegueivjxdvkzcbjtg.supabase.co` does not resolve in DNS, and
+the pooler returns `tenant/user postgres.ahkegueivjxdvkzcbjtg not found`. The
+pooler host itself resolves fine, so this is the project paused or deleted, not
+a connection-string problem. Free-tier projects pause after inactivity.
+**Resume or recreate it and apply `0000`, `0001` and `0002`** before anything
+else; until then `npm run dev` cannot load a trip page.
+
+**The last production build succeeded** (at the end of phase 5). Phase 6 added
+only server-side files — a route handler, `vercel.json` and a `.sql` file — and
+was gated on tests, typecheck and lint at the user's instruction. Run
+`npm run build` once before deploying: it is the only gate that catches a
+client component importing a db-backed module.
+
+### What is left, and almost none of it is code
+
+1. **Resume Supabase**, then apply the three migration files.
+2. **Verify against the live database.** The pattern that worked four times:
+   a throwaway script under `src/lib/__tests__/` with a non-`.test.ts`
+   extension, run with
+   `npx tsx --tsconfig tsconfig.json --env-file=.env.local <path>`
+   (**`--env-file` is required**), cleaning up in a `finally` block.
+   Worth checking specifically: the quorum fixed point on real rows, that
+   `pledges` RLS lets a member read only their own row, and that the `.ics`
+   export opens in a real calendar app.
+3. **Paste a real confirmation email into a running dev server.** This has now
+   survived four sessions of being called a five-minute check and is the one
+   claim in the project never verified end to end. `extract.ts` must stay
+   structurally unable to write (invariant 4).
+4. **Deploy.** `vercel.json` and the cron route are written; `vercel deploy`
+   has not been run. `NEXT_PUBLIC_APP_URL` **must** change for production — it
+   is what invite links are built from.
+5. **Revoke the unused OpenAI key** in `.env.local`.
+6. **Conduct the two interviews.** Design doc § 8. Questions 13-15 and 19
+   validate or kill the headline claim; if cost disparity does not come up, the
+   pitch reorders around the overlap engine. Graded work that no code replaces.
+
+### Git
+
+**This is now a git repo**, initialized this session when the user asked for a
+commit after each phase. Six commits, one per phase plus an initial commit for
+weeks 1-7. No remote is configured. `.env*` is gitignored and was verified not
+to be staged.
 
 ### Weeks 1-2, complete
 
@@ -235,7 +277,8 @@ Six decisions worth knowing:
 
 **Export renders disabled**, with a screen-reader note saying calendar export
 arrives in week 9 — settled with the user. It holds its place in the header the
-way the Quorum card does for pledges.
+way the Quorum card does for pledges. **(Both predictions came true: phase 5
+made Export real, and phase 1 gave the Quorum card its threshold.)**
 
 Verified against the live database, then cleaned up (the script was deleted and
 the database left exactly as found — 1 trip, 1 user, 0 expenses, as before):
@@ -316,73 +359,68 @@ src/components/   Avatar, Sidebar, TopBar, TripNav, InviteLink,
                   BurdenChart, RebalancePanel, SettleUpList
 ```
 
-### Not started
+### Everything above was weeks 1-7. Weeks 8-10 follow.
 
-Weeks 8-10: conditional commitment, polish, deploy. Also not built: no trip
-settings or edit screen, no way to remove a member or regenerate an invite
-code, no email sending (`RESEND_API_KEY` is blank).
+The two timeline gaps this file used to list as deliberate are both closed:
+the sort control is built (phase 5), and one paste now offers every leg it
+found as a picker rather than inviting a second paste.
 
-Two small gaps left in the timeline deliberately, in no brief so far:
+One gap remains, and it is still deliberate: **the days/hours scale toggle is
+not built.** The filter pills and the sort control are. Nothing depends on it
+and no brief has ever asked for it.
 
-- The comp's sort control and days/hours scale toggle are not built; the filter
-  pills are. Worth a polish pass in week 9.
-- A confirmation containing both legs saves one at a time — the banner says how
-  many others were found and invites a second paste.
+Email is built and **degraded by design** — `src/lib/email.ts` logs once and
+returns when `RESEND_API_KEY` is blank, and never throws. The quorum-met and
+deadline notices work in-app as system cards today and gain email the moment a
+key is set, with no code change.
 
-## Your task: phase 1 of PLAN.md — conditional commitment
+## What was built this session
 
-**Read [PLAN.md](PLAN.md) first.** A scoping session on 2026-10-17 audited the
-tree and wrote the remaining work as six phases. That document is the task
-list; this one is the history. Phase 1 is design doc week 8.
+Phases 1-6 of PLAN.md, in order, each committed separately. **Read PLAN.md for
+the decisions** — it carries the full record and this file is the history.
 
-**Four scope decisions were settled with the user on 2026-10-17. Do not
-re-ask them:**
+The headline additions:
 
-1. **Activities and Chat are in scope** (phases 3 and 4). Both have approved
-   comps and migrated tables.
-2. **Degraded-first for external keys.** Every feature that wants a blank key
-   ships working without it, the way Discord sign-in already does. Nothing is
-   blocked on a purchase.
-3. **No `settlements` table.** Settle-up stays recomputed from expense rows.
-   This closes the "if the user asks to mark debts settled" question the
-   week 6-7 notes left open — it was asked and answered: leave it.
-4. **A full trip settings screen** (phase 2), because the decision deadline is
-   currently only settable at trip creation.
+- **`src/lib/quorum.ts`, the fourth solver.** Quorum is a *fixed point, not a
+  comparison*: `pledgeCount >= threshold` is the obvious implementation and it
+  is wrong, because it treats every pledge as already honoured. The set starts
+  at everyone who said something affirmative and iteratively drops each pledger
+  whose threshold exceeds `size - 1` until stable. Committed members anchor it
+  and are never dropped — settled with the user, because excluding them would
+  mean the first person brave enough to book stops helping anyone else's
+  condition, which inverts the whole mechanic.
+- **The privacy boundary is structural.** `publicQuorumView` nulls every
+  threshold but the reader's own, `QuorumCard` has no prop that could carry
+  someone else's, and `attributableShortfall` suppresses the one residual leak
+  (a single outstanding pledge makes "2 more needed" attributable by
+  elimination at this group size). `drizzle/0002` repeats the rule in the
+  database.
+- **`buildCommitmentModel` was retired, not extended.** The week-4 note said to
+  add the threshold rather than replace the card, and the *card* was not
+  replaced — same grid cell, same counts underneath. But the model behind it
+  derived counts that are a strict subset of the solver's, and deriving the
+  same figures twice from the same roster is the failure mode invariant 3
+  exists to prevent.
+- **The deadline resolves.** `daysUntil` floors at zero, so a passed deadline
+  read "Today" forever. New `deadlineStatus` splits upcoming/today/passed, and
+  `api/cron/deadline` acts on it without anybody opening the page.
+- **Activities earn their screen** through `checkWindow`, which reuses
+  `lib/overlap.ts` — the second payoff of the one data model, and the reason
+  Activities is not generic CRUD.
+- **Chat's system cards are emitted by real events**, which is where phases 1
+  and 3 pay off. `writeSystemCard` never throws and de-duplicates by kind.
 
-**No schema change is needed for any phase.** `pledges`, `activities`,
-`activity_rsvps` and `messages` are all already migrated and live.
+### Three traps this session hit, for the next one
 
-One correction to the stub-labels note above: Activities and Chat read
-"Planned" because they have no *week* in design doc § 7, not because they were
-unscoped. They are in PRODUCT.md and they are being built.
-
-The pieces that exist and are waiting for phase 1:
-
-1. **The `pledges` table is in the schema and empty.** Week 4's Quorum card on
-   the overview counts `memberships.commitmentState` instead, and its handoff
-   note says week 8 adds the threshold rather than replacing the card. Read
-   `buildCommitmentModel` in `src/lib/overview.ts` before changing it.
-2. **`trips.decisionDeadline` is already a column** and the overview's stat row
-   already renders a countdown from it (`daysUntil` in `format.ts`). What is
-   missing is anything that *happens* at the deadline.
-3. **Emails need `RESEND_API_KEY`**, which is blank — and it is staying blank
-   for now. Per decision 2, build `src/lib/email.ts` so a missing key logs and
-   returns instead of throwing. Quorum-met and deadline notices work in-app as
-   system cards today and gain email the moment a key is set.
-
-Two things PLAN.md asks of phase 1 that are easy to under-build:
-
-- **`lib/quorum.ts` is the fourth solver, not a comparison.** "I book if N
-  others do" means quorum is met when a stable set exists in which every
-  pledger's threshold is satisfied by the *others* in it — a fixed point, not
-  `count >= threshold`. Reach it by iteratively dropping pledgers whose
-  threshold exceeds `count - 1` until the set stops shrinking. It is pure, it
-  imports nothing, and **it needs its own test file** per AGENTS.md.
-- **Pledge counts must not identify who is wavering.** Design doc § 4 is
-  explicit, and at 4-10 people this is the same de-anonymization-by-elimination
-  risk that killed private budget ceilings in § 9. The server should not send
-  per-member pledge identities to the client for anyone but the reader
-  themselves. This is a requirement, not a styling choice.
+- **`react-hooks/purity` caught `Date.now()` in a page's JSX**, exactly as this
+  file warned. It applies to async Server Components. The clock now reads
+  inside `listMessages`, beside the zone it needs.
+- **`Math.floor(-0 / n)` is `-0`**, which would have rendered as "-0 days".
+  Found by a test asserting the exact-instant case.
+- **A test expectation was wrong, not the code** — again. `relativeOrTime`
+  looked broken on a UTC-midnight case until the calendar was checked in the
+  destination zone. Same lesson as the two week-3 failures: check the clock
+  before changing the implementation.
 
 ## The invariants (full text in AGENTS.md)
 
@@ -450,8 +488,9 @@ membership needs its own user row.
 
 ## Open items
 
-- **Not a git repo.** `git init` has not been run; the user chose to handle
-  committing themselves. Ask before initializing.
+- **This is a git repo now**, initialized this session when the user asked for
+  a commit after each phase. Six commits, no remote. `.env*` is gitignored and
+  was verified not to be staged. The user may still want to own pushing.
 - **Discord sign-in is not configured yet.** The button is built and wired. To
   light it up: Discord Developer Portal → new application → OAuth2 → add the
   Supabase callback URL, then paste the client ID and secret into Supabase Auth
