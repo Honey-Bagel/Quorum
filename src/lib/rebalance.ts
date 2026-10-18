@@ -33,15 +33,6 @@ export interface RebalancePreview {
     deltas: Record<string, number>;
 }
 
-/** Sum of every shared expense a member is included in, regardless of weight. */
-function sharedPoolFor(memberId: string, expenses: ExpenseInput[]): number {
-    let pool = 0;
-    for (const e of expenses) {
-        if (e.shares.some((s) => s.userId === memberId)) pool += e.amountCents;
-    }
-    return pool;
-}
-
 /**
  * Compute the target shared-cost contribution for each member at dial `amount`.
  *
@@ -87,12 +78,33 @@ function targetSharedCents(
     return out;
 }
 
+/** Fitting stops once every member is within half a cent of their target. */
+const FIT_TOLERANCE_CENTS = 0.5;
+const FIT_MAX_ROUNDS = 500;
+/** A weight never reaches zero: zero-and-present would read as excluded. */
+const MIN_WEIGHT = 1e-6;
+
 /**
  * Produce the weights and the resulting burden for a dial position.
  *
- * Weights are assigned per expense in proportion to how much of that member's
- * target contribution remains, which keeps a member excluded from an expense
- * excluded from it (their weight stays absent, not zero-and-present).
+ * The weights are fitted by iterative proportional fitting, starting from the
+ * weights already stored. Each round computes every member's shared total
+ * under the current weights and scales that member's weight on every expense
+ * they are in by target / actual. Every expense's own total is untouched by
+ * construction (shares are always that expense's amount split by its
+ * weights), so rounds only move cost between people.
+ *
+ * This replaced a one-shot formula that gave each member a single fraction —
+ * their target over the sum of every expense they were in — and used it as
+ * their weight everywhere. That only reproduced an even split when everyone
+ * was in the same expenses: on a trip where one member skipped the Airbnb and
+ * two others shared an Uber, dial 0 ("split evenly") moved about $10 onto
+ * each of the Uber pair. Fitting from the stored weights has no such case:
+ * at dial 0 every target already equals the current share, so nothing moves,
+ * and dial 0 short-circuits to the stored weights anyway.
+ *
+ * Exclusions are preserved: a member absent from an expense has no weight to
+ * scale, so they stay absent (not zero-and-present).
  */
 export function previewRebalance(
     members: MemberCostInput[],
@@ -100,27 +112,15 @@ export function previewRebalance(
     amount: number,
 ): RebalancePreview {
     const dial = Math.min(1, Math.max(0, amount));
-    const targets = targetSharedCents(members, expenses, dial);
 
     const even = computeBurden(members, expenses);
     const evenShared: Record<string, number> = {};
     for (const r of even.rows) evenShared[r.memberId] = r.sharedCents;
 
-    const weights: Record<string, Record<string, number>> = {};
-
-    for (const e of expenses) {
-        const perExpense: Record<string, number> = {};
-        for (const s of e.shares) {
-            const pool = sharedPoolFor(s.userId, expenses);
-            // Fraction of this member's total shared exposure they should carry.
-            // Weight is relative within the expense, so the scale is arbitrary;
-            // using the target fraction keeps every expense consistent.
-            const fraction = pool > 0 ? targets[s.userId] / pool : 0;
-            // Guard against a zero row: an all-zero expense falls back to even.
-            perExpense[s.userId] = Math.max(fraction, 0.0001);
-        }
-        weights[e.id] = perExpense;
-    }
+    const weights =
+        dial === 0
+            ? storedWeights(expenses)
+            : fitWeights(expenses, targetSharedCents(members, expenses, dial));
 
     // Apply the weights and measure what actually came out.
     const applied: ExpenseInput[] = expenses.map((e) => ({
@@ -139,6 +139,69 @@ export function previewRebalance(
     }
 
     return { amount: dial, weights, result, deltas };
+}
+
+/** The weights as stored, in the preview's shape. */
+function storedWeights(expenses: ExpenseInput[]): Record<string, Record<string, number>> {
+    const out: Record<string, Record<string, number>> = {};
+    for (const e of expenses) {
+        out[e.id] = {};
+        for (const s of e.shares) out[e.id][s.userId] = s.weight;
+    }
+    return out;
+}
+
+/**
+ * Fit per-expense weights so each member's shared total approaches `targets`.
+ *
+ * Works in fractional cents; `computeBurden` then splits each expense with
+ * `splitCents`, so the rounded result still sums exactly to every expense.
+ * When the targets cannot all be met — a member who is only in one small
+ * expense cannot absorb more than its amount — fitting settles on the closest
+ * reachable split rather than failing, and the preview reports the spread it
+ * actually achieved.
+ */
+function fitWeights(
+    expenses: ExpenseInput[],
+    targets: Record<string, number>,
+): Record<string, Record<string, number>> {
+    const w = storedWeights(expenses);
+
+    for (let round = 0; round < FIT_MAX_ROUNDS; round++) {
+        const actual: Record<string, number> = {};
+        for (const e of expenses) {
+            const sum = e.shares.reduce((s, x) => s + w[e.id][x.userId], 0);
+            if (sum <= 0) continue;
+            for (const s of e.shares) {
+                actual[s.userId] = (actual[s.userId] ?? 0) + (e.amountCents * w[e.id][s.userId]) / sum;
+            }
+        }
+
+        let worst = 0;
+        const factor: Record<string, number> = {};
+        for (const [id, got] of Object.entries(actual)) {
+            const want = targets[id] ?? 0;
+            worst = Math.max(worst, Math.abs(want - got));
+            factor[id] = got > 0 ? want / got : 1;
+        }
+        if (worst <= FIT_TOLERANCE_CENTS) break;
+
+        for (const e of expenses) {
+            for (const s of e.shares) {
+                w[e.id][s.userId] = Math.max(w[e.id][s.userId] * factor[s.userId], MIN_WEIGHT);
+            }
+        }
+    }
+
+    // Weights are relative within an expense; rescale each expense so its
+    // weights average 1. Same shares, but stored values a person can read.
+    for (const e of expenses) {
+        const sum = e.shares.reduce((s, x) => s + w[e.id][x.userId], 0);
+        if (sum <= 0) continue;
+        for (const s of e.shares) w[e.id][s.userId] = (w[e.id][s.userId] * e.shares.length) / sum;
+    }
+
+    return w;
 }
 
 /**

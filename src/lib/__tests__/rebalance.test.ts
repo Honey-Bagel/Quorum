@@ -120,6 +120,87 @@ describe("previewRebalance", () => {
     });
 });
 
+/**
+ * Members in different subsets of the expenses — the shape every real trip
+ * has. Maya has her own hotel so she is not in the Airbnb; only Alex and Jae
+ * shared the airport Uber. (The seeded demo trip, in miniature.)
+ */
+describe("previewRebalance with uneven participation", () => {
+    const people: MemberCostInput[] = [
+        { memberId: "sam", travelCents: 6_800, lodgingCents: 0 },
+        { memberId: "maya", travelCents: 114_000, lodgingCents: 38_400 },
+        { memberId: "alex", travelCents: 41_200, lodgingCents: 0 },
+        { memberId: "jae", travelCents: 52_000, lodgingCents: 0 },
+        { memberId: "liz", travelCents: 9_600, lodgingCents: 0 },
+        { memberId: "noah", travelCents: 5_400, lodgingCents: 0 },
+    ];
+    const all = ["sam", "maya", "alex", "jae", "liz", "noah"];
+    const trip: ExpenseInput[] = [
+        { id: "airbnb", payerId: "sam", amountCents: 114_000, shares: equal(...all.filter((m) => m !== "maya")) },
+        { id: "groceries", payerId: "liz", amountCents: 14_260, shares: equal(...all) },
+        { id: "dinner", payerId: "alex", amountCents: 23_600, shares: equal(...all) },
+        { id: "uber", payerId: "jae", amountCents: 4_840, shares: equal("alex", "jae") },
+    ];
+
+    it("at 0 reproduces the current split exactly", () => {
+        // The bug: "Split evenly" gave each member one fraction across every
+        // expense they were in, so Alex and Jae (also in the Uber) were
+        // weighted above Maya on the shared groceries and dinner, and applying
+        // "Split evenly" moved about $10 onto each of them.
+        const current = computeBurden(people, trip);
+        const p = previewRebalance(people, trip, 0);
+        expect(p.result.spreadCents).toBe(current.spreadCents);
+        for (const row of p.result.rows) {
+            const before = current.rows.find((r) => r.memberId === row.memberId)!;
+            expect(row.sharedCents).toBe(before.sharedCents);
+        }
+        expect(Object.values(p.deltas).every((d) => d === 0)).toBe(true);
+    });
+
+    it("at 0 hands back the weights already stored", () => {
+        const p = previewRebalance(people, trip, 0);
+        for (const e of trip) {
+            for (const s of e.shares) expect(p.weights[e.id][s.userId]).toBe(s.weight);
+        }
+    });
+
+    it("narrows the spread monotonically as the dial advances", () => {
+        const spreads = [0, 0.25, 0.5, 0.75, 1].map(
+            (a) => previewRebalance(people, trip, a).result.spreadCents,
+        );
+        for (let i = 1; i < spreads.length; i++) {
+            expect(spreads[i]).toBeLessThanOrEqual(spreads[i - 1]);
+        }
+        expect(spreads[4]).toBeLessThan(spreads[0]);
+    });
+
+    it("keeps every cent assigned and every exclusion intact", () => {
+        const p = previewRebalance(people, trip, 1);
+        const shared = p.result.rows.reduce((s, r) => s + r.sharedCents, 0);
+        expect(shared).toBe(114_000 + 14_260 + 23_600 + 4_840);
+        expect(p.weights["airbnb"]["maya"]).toBeUndefined();
+        expect(p.weights["uber"]["sam"]).toBeUndefined();
+    });
+
+    it("moves shared cost from the highest burden to the lowest at halfway", () => {
+        const half = previewRebalance(people, trip, 0.5);
+        const even = computeBurden(people, trip);
+        const total = (id: string, r = half.result) => r.rows.find((x) => x.memberId === id)!.sharedCents;
+        // Maya carries the most and so gives up shared cost; Sam the least and takes it on.
+        expect(total("maya")).toBeLessThan(total("maya", even));
+        expect(total("sam")).toBeGreaterThan(total("sam", even));
+    });
+
+    it("at 1 gives a member already above the average no shared cost", () => {
+        // Maya's flight and hotel alone exceed the group average, so her
+        // equalized target clamps to zero and the fit takes her share to 0.
+        const p = previewRebalance(people, trip, 1);
+        expect(p.result.rows.find((r) => r.memberId === "maya")!.sharedCents).toBe(0);
+        // She stays in the expenses she was in — a tiny weight, not removed.
+        expect(p.weights["dinner"]["maya"]).toBeGreaterThan(0);
+    });
+});
+
 describe("rebalanceSteps", () => {
     it("returns the three labelled stops the UI renders", () => {
         const steps = rebalanceSteps(members, expenses);
