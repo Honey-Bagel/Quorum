@@ -107,6 +107,25 @@ typography:
         fontSize: "11px"
         fontWeight: 600
         letterSpacing: "0.06em"
+    scale:
+        initials-xs: "9px"
+        tab-label: "10px"
+        label: "11px"
+        micro: "12px"
+        caption: "13px"
+        body: "14px"
+        cta: "15px"
+        title: "16px"
+        lead: "18px"
+        state-title: "20px"
+        wordmark: "21px"
+        auth-title: "22px"
+        figure-sm: "24px"
+        figure-phone: "26px"
+        headline: "30px"
+        section-title: "32px"
+        display-phone: "40px"
+        display: "56px"
 rounded:
     track: "4px"
     field: "6px"
@@ -335,6 +354,7 @@ Warm charcoal, not fintech black. It follows `prefers-color-scheme: dark` and is
 - **Caption** (400, 13px, Driftwood): secondary lines, hints, metadata, timestamps.
 - **Label** (600, 11px, 0.06em, uppercase, Driftwood): table column headers and stat labels only. These name the data in the column or card beneath them.
 - **Wordmark** (700, 16/19/21px, -0.02em): "Quorum" beside the mark, three sizes (sm footer, md signed-out headers, lg sidebar).
+- **Supporting steps** (the full ramp is `typography.scale` in the frontmatter): 9px and 10px only inside avatars and the phone tab bar (initials, tab labels, badges); 12px micro text (sidebar counts, tags, chart captions, error references, board column labels on phone); 15px the landing's primary call-to-action label; 20px error and empty-state titles; 22px the sign-in and invite titles; 24px the board's spread figure and the phone page title; 26px the phone stat figure and the invite page title; 40px the phone display. Nothing else is a size.
 
 ### Named Rules
 **The Tabular Rule.** Every money and time value carries tabular figures (`.tabular`, or built into the stat figure). Columns of figures align down the page; this is what makes the burden comparison readable.
