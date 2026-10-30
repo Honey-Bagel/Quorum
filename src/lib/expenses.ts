@@ -50,6 +50,8 @@ export interface ExpenseRow {
     amountCents: number;
     occurredAt: Date;
     payerId: string;
+    /** Set while a confirmed activity keeps this expense in step with its RSVPs. */
+    activityId: string | null;
     payerName: string;
     payerColorIndex: number;
     /** Included members only — exclusion is the absence of a row, not a zero. */
@@ -96,6 +98,7 @@ export async function listExpenses(tripId: string) {
             amountCents: expenses.amountCents,
             occurredAt: expenses.occurredAt,
             payerId: expenses.payerId,
+            activityId: expenses.activityId,
         })
         .from(expenses)
         .where(eq(expenses.tripId, tripId))
@@ -159,6 +162,7 @@ export async function listExpenses(tripId: string) {
             amountCents: e.amountCents,
             occurredAt: e.occurredAt,
             payerId: e.payerId,
+            activityId: e.activityId,
             payerName: payer?.displayName ?? "Former member",
             payerColorIndex: payer?.colorIndex ?? 1,
             shares,

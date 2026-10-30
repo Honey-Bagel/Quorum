@@ -153,6 +153,9 @@ export async function saveExpense(
         description: v.description,
         category: v.category || null,
         occurredAt,
+        // Saving by hand takes an activity's expense over: from now on it
+        // holds what the person typed, and RSVP changes no longer rewrite it.
+        activityId: null,
     };
 
     try {
@@ -290,6 +293,10 @@ export async function toggleExpenseShare(
         .where(and(eq(memberships.tripId, tripId), eq(memberships.userId, userId)));
 
     if (!member) return { error: "That person is not on this trip." };
+
+    // A hand-picked split takes an activity's expense over, as `saveExpense`
+    // does — otherwise the next RSVP would quietly undo this toggle.
+    await db.update(expenses).set({ activityId: null }).where(eq(expenses.id, expenseId));
 
     if (include) {
         await db

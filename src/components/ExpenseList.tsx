@@ -18,8 +18,10 @@
  */
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
     Bed,
+    CalendarCheck,
     Car,
     CircleAlert,
     Pencil,
@@ -72,6 +74,8 @@ export interface ExpenseView {
     shares: ExpenseShareView[];
     excluded: ExpenseMemberView[];
     orphaned: boolean;
+    /** True while a confirmed activity keeps this in step with its RSVPs. */
+    fromActivity: boolean;
 }
 
 const CATEGORY_ICON: Record<string, LucideIcon> = {
@@ -345,6 +349,7 @@ function ExpenseTable({
                                                 </span>
                                                 <span className="block text-[13px] text-[var(--text-muted)]">
                                                     {e.category ?? "Uncategorised"}
+                                                    {e.fromActivity && " · from an activity"}
                                                 </span>
                                             </span>
                                             <span className="q-sr-only">
@@ -409,6 +414,7 @@ function ExpenseTable({
                                             </span>
                                             <span className="block text-[13px] text-[var(--text-muted)] tabular">
                                                 {e.category ?? "Uncategorised"} · {e.dateLabel}
+                                                {e.fromActivity && " · from an activity"}
                                             </span>
                                         </span>
                                     </span>
@@ -601,6 +607,27 @@ function ExpenseDetailPanel({
                               }`}
                     </p>
                 </div>
+
+                {expense.fromActivity && (
+                    <div className="q-system-card mt-3">
+                        <CalendarCheck
+                            size={18}
+                            strokeWidth={1.75}
+                            className="text-[var(--primary)] shrink-0"
+                            aria-hidden="true"
+                        />
+                        <p className="text-[13px]">
+                            Added from a confirmed{" "}
+                            <Link
+                                href={`/trips/${tripId}/activities`}
+                                className="underline underline-offset-2"
+                            >
+                                activity
+                            </Link>
+                            . It follows that activity&apos;s RSVPs until you edit it here.
+                        </p>
+                    </div>
+                )}
 
                 <button type="button" className="q-btn q-btn-secondary w-full mt-6" onClick={onEdit}>
                     <Pencil size={16} strokeWidth={1.75} aria-hidden="true" />

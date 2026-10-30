@@ -17,12 +17,22 @@
  * Invariant 7: queried server-side through Drizzle.
  */
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
-import { activities, activityRsvps, memberships, trips, users } from "@/db/schema";
+import {
+    activities,
+    activityRsvps,
+    expenseShares,
+    expenses,
+    memberships,
+    trips,
+    users,
+} from "@/db/schema";
 import { requireMembership } from "./auth";
 import { buildTimeline, listJourneys } from "./journeys";
 import { checkWindow, type ActivityStatus, type RsvpState, type WindowCheck } from "./activity-kinds";
+import { activityExpenseCategory, planActivityExpense } from "./activity-expense";
+import { fromZonedParts, inZone } from "./format";
 
 // Re-exported so a server caller has one obvious place to reach for either
 // half, the way `lodging.ts` re-exports its kinds.
@@ -68,6 +78,8 @@ export interface ActivityRow {
     myRsvp: RsvpState | null;
     /** How this sits against the everyone-here window. */
     window: WindowCheck;
+    /** The expense this activity is keeping in step, when there is one. */
+    linkedExpense: { id: string; amountCents: number; shareCount: number } | null;
 }
 
 export interface ActivitiesResult {
@@ -93,7 +105,7 @@ export interface ActivitiesResult {
 export async function listActivities(tripId: string): Promise<ActivitiesResult> {
     const { user } = await requireMembership(tripId);
 
-    const [[trip], roster, rows, rsvpRows, { journeys }] = await Promise.all([
+    const [[trip], roster, rows, rsvpRows, { journeys }, linkedRows] = await Promise.all([
         db
             .select({ zone: trips.destinationTimezone })
             .from(trips)
@@ -135,7 +147,33 @@ export async function listActivities(tripId: string): Promise<ActivitiesResult> 
             .innerJoin(activities, eq(activities.id, activityRsvps.activityId))
             .where(eq(activities.tripId, tripId)),
         listJourneys(tripId),
+        // One row per share of each linked expense; grouped below.
+        db
+            .select({
+                activityId: expenses.activityId,
+                expenseId: expenses.id,
+                amountCents: expenses.amountCents,
+                shareUserId: expenseShares.userId,
+            })
+            .from(expenses)
+            .leftJoin(expenseShares, eq(expenseShares.expenseId, expenses.id))
+            .where(and(eq(expenses.tripId, tripId), isNotNull(expenses.activityId))),
     ]);
+
+    const linkedByActivity = new Map<
+        string,
+        { id: string; amountCents: number; shareCount: number }
+    >();
+    for (const r of linkedRows) {
+        if (!r.activityId) continue;
+        const entry = linkedByActivity.get(r.activityId) ?? {
+            id: r.expenseId,
+            amountCents: r.amountCents,
+            shareCount: 0,
+        };
+        if (r.shareUserId) entry.shareCount += 1;
+        linkedByActivity.set(r.activityId, entry);
+    }
 
     const zone = trip?.zone ?? "UTC";
 
@@ -191,6 +229,7 @@ export async function listActivities(tripId: string): Promise<ActivitiesResult> 
                 },
                 window,
             ),
+            linkedExpense: linkedByActivity.get(a.id) ?? null,
         };
     });
 
@@ -251,4 +290,164 @@ export async function activityInTrip(tripId: string, activityId: string) {
         .where(and(eq(activities.id, activityId), eq(activities.tripId, tripId)));
 
     return row ?? null;
+}
+
+/* --- The linked expense -------------------------------------------------- */
+
+/** A Drizzle transaction, so the sync lands in the same one as its cause. */
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Bring an activity's linked expense in line with the activity.
+ *
+ * Re-derives the expense from scratch through `planActivityExpense` — create
+ * it, update it, or remove it — so every caller (confirm, edit, RSVP) runs
+ * the same code and the result never depends on the order things happened in.
+ *
+ * Takes the caller's transaction: the RSVP and the expense it changes are one
+ * fact, and an RSVP saved with a stale expense would put the wrong number on
+ * the balance screen. Both land or neither does.
+ *
+ * Only touches the expense whose `activityId` is this activity. Once someone
+ * edits that expense by hand the link is cleared (`saveExpense`,
+ * `toggleExpenseShare`), and nothing here can reach it again.
+ *
+ * Not an endpoint: the calling server action has already run
+ * `requireMembership(tripId)` (invariant 5), and every query here is scoped
+ * by that trip.
+ */
+export async function syncActivityExpense(
+    tx: Tx,
+    tripId: string,
+    activityId: string,
+): Promise<void> {
+    const [activity] = await tx
+        .select({
+            title: activities.title,
+            status: activities.status,
+            startsAtUtc: activities.startsAtUtc,
+            estimatedCostCents: activities.estimatedCostCents,
+            proposedBy: activities.proposedBy,
+        })
+        .from(activities)
+        .where(and(eq(activities.id, activityId), eq(activities.tripId, tripId)));
+
+    const [linked] = await tx
+        .select({ id: expenses.id })
+        .from(expenses)
+        .where(and(eq(expenses.tripId, tripId), eq(expenses.activityId, activityId)));
+
+    // Going, and still on the roster. Someone who left the trip is not
+    // charged for an activity they will not be at.
+    const going = activity
+        ? await tx
+              .select({ userId: activityRsvps.userId })
+              .from(activityRsvps)
+              .innerJoin(
+                  memberships,
+                  and(
+                      eq(memberships.userId, activityRsvps.userId),
+                      eq(memberships.tripId, tripId),
+                  ),
+              )
+              .where(
+                  and(
+                      eq(activityRsvps.activityId, activityId),
+                      eq(activityRsvps.state, "going"),
+                  ),
+              )
+              .orderBy(asc(memberships.joinedAt))
+        : [];
+
+    const existingShares = linked
+        ? await tx
+              .select({ userId: expenseShares.userId, weight: expenseShares.weight })
+              .from(expenseShares)
+              .where(eq(expenseShares.expenseId, linked.id))
+        : [];
+
+    const plan = activity
+        ? planActivityExpense({
+              status: activity.status,
+              costEachCents: activity.estimatedCostCents,
+              goingUserIds: going.map((g) => g.userId),
+              existingShares,
+          })
+        : null;
+
+    if (!activity || !plan) {
+        // Un-confirmed, cost cleared, or everyone backed out: the money is no
+        // longer going to be spent, so the expense it produced goes too.
+        if (linked) await tx.delete(expenses).where(eq(expenses.id, linked.id));
+        return;
+    }
+
+    const [trip] = await tx
+        .select({ zone: trips.destinationTimezone })
+        .from(trips)
+        .where(eq(trips.id, tripId));
+    const zone = trip?.zone ?? "UTC";
+
+    // Expenses are dated by day and anchored at noon at the destination, as
+    // `saveExpense` does, so editing this one later cannot walk its date.
+    const day = inZone(activity.startsAtUtc ?? Date.now(), zone, "yyyy-MM-dd");
+    const occurredAt = fromZonedParts(day, "12:00", zone) ?? new Date();
+
+    let expenseId = linked?.id ?? null;
+
+    if (expenseId) {
+        await tx
+            .update(expenses)
+            .set({ amountCents: plan.amountCents, description: activity.title, occurredAt })
+            .where(eq(expenses.id, expenseId));
+    } else {
+        // The proposer fronts it by default — the person who suggested the
+        // place is usually the one booking it. If they have left the trip,
+        // the first person going does instead.
+        const [proposerMembership] = await tx
+            .select({ id: memberships.id })
+            .from(memberships)
+            .where(
+                and(eq(memberships.tripId, tripId), eq(memberships.userId, activity.proposedBy)),
+            );
+
+        const [created] = await tx
+            .insert(expenses)
+            .values({
+                tripId,
+                activityId,
+                payerId: proposerMembership ? activity.proposedBy : plan.shares[0].userId,
+                amountCents: plan.amountCents,
+                description: activity.title,
+                category: activityExpenseCategory(activity.title),
+                occurredAt,
+            })
+            // Two RSVPs landing together can both reach this insert. The
+            // unique index lets exactly one win; the other updates the row it
+            // created instead of failing someone's RSVP.
+            .onConflictDoNothing()
+            .returning({ id: expenses.id });
+
+        if (created) {
+            expenseId = created.id;
+        } else {
+            const [winner] = await tx
+                .select({ id: expenses.id })
+                .from(expenses)
+                .where(eq(expenses.activityId, activityId));
+            if (!winner) return;
+            expenseId = winner.id;
+            await tx
+                .update(expenses)
+                .set({ amountCents: plan.amountCents, description: activity.title, occurredAt })
+                .where(eq(expenses.id, expenseId));
+        }
+    }
+
+    // Replaced wholesale, as `saveExpense` does: the plan is the complete
+    // intended split, and an excluded member is the absence of a row.
+    await tx.delete(expenseShares).where(eq(expenseShares.expenseId, expenseId));
+    await tx.insert(expenseShares).values(
+        plan.shares.map((s) => ({ expenseId: expenseId as string, userId: s.userId, weight: s.weight })),
+    );
 }

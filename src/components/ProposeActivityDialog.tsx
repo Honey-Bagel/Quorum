@@ -18,7 +18,7 @@
  */
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { CircleAlert, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, Moon, TriangleAlert, X } from "lucide-react";
 import {
     saveActivity,
     type ActivityFormState,
@@ -106,6 +106,15 @@ export function ProposeActivityDialog({
     }, [onClose]);
 
     const errors = state.fieldErrors ?? {};
+
+    // "HH:mm" compares correctly as a string. The server applies the same
+    // rule: an end before the start runs past midnight.
+    const endsNextDay =
+        Boolean(values.startTime && values.endTime) && values.endTime < values.startTime;
+
+    // Confirmed is the organizer's to give and take away. Anyone else editing
+    // a confirmed activity sees the status, not a choice that would undo it.
+    const statusLocked = !viewerIsOrganizer && activity?.status === "confirmed";
 
     // The editing case already knows its window fit from the server. For a new
     // activity the check runs after saving — the client has no roster or
@@ -244,7 +253,16 @@ export function ProposeActivityDialog({
                                         errors.endTime ? "q-input-error" : ""
                                     }`}
                                 />
-                                {errors.endTime && <FieldError>{errors.endTime}</FieldError>}
+                                {errors.endTime ? (
+                                    <FieldError>{errors.endTime}</FieldError>
+                                ) : (
+                                    endsNextDay && (
+                                        <span className="q-hint flex items-center gap-1.5">
+                                            <Moon size={14} strokeWidth={1.75} aria-hidden="true" />
+                                            Ends the next day
+                                        </span>
+                                    )
+                                )}
                             </div>
                         </div>
 
@@ -291,49 +309,60 @@ export function ProposeActivityDialog({
                                 <FieldError>{errors.cost}</FieldError>
                             ) : (
                                 <span className="q-hint">
-                                    An estimate, for planning. Log the real amount as an expense
-                                    afterwards.
+                                    Once confirmed, this becomes an expense for everyone who is
+                                    in, and follows the RSVPs.
                                 </span>
                             )}
                         </div>
 
-                        <fieldset>
-                            <legend className="q-label mb-2">Status</legend>
-                            <div className="flex flex-col gap-2">
-                                {ACTIVITY_STATUSES.filter(
-                                    // Only the organizer can declare the group has agreed, so
-                                    // the option is not offered to anyone else. The server
-                                    // enforces it too.
-                                    (s) => s.value !== "confirmed" || viewerIsOrganizer,
-                                ).map((s) => (
-                                    <label
-                                        key={s.value}
-                                        className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
-                                            values.status === s.value
-                                                ? "border-[var(--primary)] bg-[var(--primary-tint)]"
-                                                : "border-[var(--border-strong)] hover:bg-[var(--sidebar)]"
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="status"
-                                            value={s.value}
-                                            checked={values.status === s.value}
-                                            onChange={() =>
-                                                setValues((v) => ({ ...v, status: s.value }))
-                                            }
-                                            className="mt-0.5"
-                                        />
-                                        <span className="min-w-0">
-                                            <span className="block text-[14px] font-medium">
-                                                {s.label}
-                                            </span>
-                                            <span className="q-hint !mt-0.5">{s.hint}</span>
-                                        </span>
-                                    </label>
-                                ))}
+                        {statusLocked ? (
+                            <div>
+                                <input type="hidden" name="status" value="confirmed" />
+                                <p className="q-label">Status</p>
+                                <p className="q-hint flex items-center gap-1.5 !mt-1.5">
+                                    <Check size={14} strokeWidth={2} aria-hidden="true" />
+                                    Confirmed by the organizer. Only they can change that.
+                                </p>
                             </div>
-                        </fieldset>
+                        ) : (
+                            <fieldset>
+                                <legend className="q-label mb-2">Status</legend>
+                                <div className="flex flex-col gap-2">
+                                    {ACTIVITY_STATUSES.filter(
+                                        // Only the organizer can declare the group has agreed, so
+                                        // the option is not offered to anyone else. The server
+                                        // enforces it too.
+                                        (s) => s.value !== "confirmed" || viewerIsOrganizer,
+                                    ).map((s) => (
+                                        <label
+                                            key={s.value}
+                                            className={`flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+                                                values.status === s.value
+                                                    ? "border-[var(--primary)] bg-[var(--primary-tint)]"
+                                                    : "border-[var(--border-strong)] hover:bg-[var(--sidebar)]"
+                                            }`}
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="status"
+                                                value={s.value}
+                                                checked={values.status === s.value}
+                                                onChange={() =>
+                                                    setValues((v) => ({ ...v, status: s.value }))
+                                                }
+                                                className="mt-0.5"
+                                            />
+                                            <span className="min-w-0">
+                                                <span className="block text-[14px] font-medium">
+                                                    {s.label}
+                                                </span>
+                                                <span className="q-hint !mt-0.5">{s.hint}</span>
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                            </fieldset>
+                        )}
 
                         {state.error && (
                             <p className="q-form-error">

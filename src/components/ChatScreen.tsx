@@ -24,12 +24,20 @@
  * redundant cue, which is what the comp's own comment insists on.
  *
  * Invariant 2: no zone logic here. Every timestamp arrives pre-formatted.
+ *
+ * SENDING IS OPTIMISTIC. The server action re-renders the whole trip layout
+ * before it returns, behind several auth and database round trips, so waiting
+ * for it made every message feel stuck. The bubble now lands the moment Send
+ * is pressed, marked "Sending…", and is replaced by the real row when the
+ * action's re-render arrives. A failed send removes it and puts the text back
+ * in the composer with the error.
  */
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+    AtSign,
     Calendar,
     CalendarCheck,
     Check,
@@ -43,13 +51,16 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
-import {
-    sendMessage,
-    type MessageFormState,
-} from "@/app/trips/[tripId]/chat/actions";
+import { sendMessage } from "@/app/trips/[tripId]/chat/actions";
 import type { SystemKind } from "@/lib/messages";
-
-const EMPTY: MessageFormState = {};
+import {
+    activeMentionQuery,
+    matchMembers,
+    mentionHandles,
+    preferredHandle,
+    splitMentions,
+    type MentionHandle,
+} from "@/lib/mentions";
 
 /** How often the thread re-reads. Polling, by design — see the note above. */
 const POLL_MS = 15_000;
@@ -73,6 +84,8 @@ export interface ChatMessageView {
         meta: string;
         goingCount: number;
     } | null;
+    /** True for an optimistic bubble the server has not confirmed yet. */
+    pending?: boolean;
 }
 
 export interface ChatMemberView {
@@ -160,7 +173,7 @@ export function ChatScreen({
                     hasMore={hasMore}
                     olderThan={olderThan}
                     todayKey={todayKey}
-                    memberCount={members.length}
+                    members={members}
                     hidden={tab !== "thread"}
                 />
 
@@ -178,7 +191,7 @@ function ChatThread({
     hasMore,
     olderThan,
     todayKey,
-    memberCount,
+    members,
     hidden,
 }: {
     tripId: string;
@@ -186,15 +199,59 @@ function ChatThread({
     hasMore: boolean;
     olderThan: string | null;
     todayKey: string;
-    memberCount: number;
+    members: ChatMemberView[];
     hidden: boolean;
 }) {
     const scroller = useRef<HTMLDivElement>(null);
+    const memberCount = members.length;
+    const viewer = members.find((m) => m.isViewer) ?? null;
+    const handles = useMemo(() => mentionHandles(members), [members]);
+
+    // Messages the viewer has sent that the server has not echoed back yet.
+    // They fall away on their own when the send's transition settles, by
+    // which point the re-rendered `messages` contains the real row.
+    const [thread, addPending] = useOptimistic(
+        messages,
+        (current: ChatMessageView[], next: ChatMessageView) => [...current, next],
+    );
+    const [, startTransition] = useTransition();
+    const pendingSeq = useRef(0);
+
+    function send(body: string): Promise<string | null> {
+        return new Promise((resolve) => {
+            startTransition(async () => {
+                pendingSeq.current += 1;
+                addPending({
+                    id: `pending-${pendingSeq.current}`,
+                    body,
+                    systemKind: null,
+                    authorName: viewer?.displayName ?? null,
+                    authorFirstName: viewer?.firstName ?? null,
+                    authorColorIndex: viewer?.colorIndex ?? 1,
+                    isMine: true,
+                    time: "Sending…",
+                    dayKey: todayKey,
+                    dayLabel: "",
+                    ref: null,
+                    pending: true,
+                });
+
+                const formData = new FormData();
+                formData.set("body", body);
+                try {
+                    const result = await sendMessage(tripId, {}, formData);
+                    resolve(result.error ?? null);
+                } catch {
+                    resolve("That message did not send. Check your connection and try again.");
+                }
+            });
+        });
+    }
 
     // Stick to the bottom as new messages arrive, which is what a thread does.
     // Keyed on the newest id so it only fires when the thread actually
     // changed, not on every render.
-    const newestId = messages[messages.length - 1]?.id ?? "";
+    const newestId = thread[thread.length - 1]?.id ?? "";
     useEffect(() => {
         const el = scroller.current;
         if (el) el.scrollTop = el.scrollHeight;
@@ -237,7 +294,7 @@ function ChatThread({
                     </div>
                 )}
 
-                {messages.length === 0 ? (
+                {thread.length === 0 ? (
                     <div className="flex-1 grid place-items-center text-center p-6">
                         <div>
                             <p className="text-[14px] font-medium">No messages yet</p>
@@ -249,8 +306,8 @@ function ChatThread({
                         </div>
                     </div>
                 ) : (
-                    messages.map((m, i) => {
-                        const previous = messages[i - 1];
+                    thread.map((m, i) => {
+                        const previous = thread[i - 1];
                         const newDay = !previous || previous.dayKey !== m.dayKey;
 
                         return (
@@ -264,7 +321,7 @@ function ChatThread({
                                 {m.systemKind ? (
                                     <SystemCard tripId={tripId} message={m} />
                                 ) : (
-                                    <Bubble message={m} />
+                                    <Bubble message={m} handles={handles} />
                                 )}
                             </div>
                         );
@@ -272,7 +329,7 @@ function ChatThread({
                 )}
             </div>
 
-            <ChatComposer tripId={tripId} />
+            <ChatComposer members={members} onSend={send} />
         </section>
     );
 }
@@ -289,7 +346,53 @@ function DayDivider({ label }: { label: string }) {
 
 /* --- A message bubble ---------------------------------------------------- */
 
-function Bubble({ message: m }: { message: ChatMessageView }) {
+/**
+ * One message. The viewer's own sit on the right without an avatar, everyone
+ * else's on the left with one — the convention every chat app uses, so the
+ * reader can scan for what they said without reading names. Side is the cue,
+ * and the screen-reader text says "You" so it is never position alone.
+ */
+function Bubble({ message: m, handles }: { message: ChatMessageView; handles: MentionHandle[] }) {
+    const parts = splitMentions(m.body, handles);
+    const mentionsMe = !m.isMine && parts.some((p) => p.kind === "mention" && p.isViewer);
+
+    const body = (
+        <p
+            className={`q-bubble whitespace-pre-wrap break-words text-left ${
+                m.isMine ? "q-bubble-mine" : ""
+            } ${m.pending ? "q-bubble-pending" : ""}`}
+        >
+            {parts.map((p, i) =>
+                p.kind === "text" ? (
+                    p.text
+                ) : (
+                    <span
+                        key={i}
+                        className={`q-mention ${p.isViewer ? "q-mention-me" : ""}`}
+                        title={p.displayName}
+                    >
+                        {p.text}
+                    </span>
+                ),
+            )}
+        </p>
+    );
+
+    if (m.isMine) {
+        return (
+            <div className="flex justify-end">
+                <div className="min-w-0 max-w-[85%] flex flex-col items-end">
+                    <p className="mb-1.5 text-[13px] text-[var(--text-muted)] tabular">
+                        <span className="q-sr-only">You, </span>
+                        {m.time}
+                    </p>
+                    {body}
+                    {m.ref && <InlineItemCard ref_={m.ref} />}
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="flex items-start gap-3">
             <Avatar
@@ -298,20 +401,23 @@ function Bubble({ message: m }: { message: ChatMessageView }) {
                 size="md"
                 decorative
             />
-            <div className="min-w-0 flex-1">
-                <p className="flex items-baseline gap-2.5 mb-1.5">
+            <div className="min-w-0 max-w-[85%] flex flex-col items-start">
+                <p className="flex flex-wrap items-baseline gap-x-2.5 mb-1.5">
                     <span className="text-[14px] font-semibold">
                         {m.authorFirstName ?? "Former member"}
-                        {m.isMine && (
-                            <span className="text-[var(--text-muted)] font-normal"> (you)</span>
-                        )}
                     </span>
                     <span className="text-[13px] text-[var(--text-muted)] tabular">
                         {m.time}
                     </span>
+                    {mentionsMe && (
+                        <span className="text-[12px] font-medium text-[var(--primary)] inline-flex items-center gap-1">
+                            <AtSign size={12} strokeWidth={2} aria-hidden="true" />
+                            Mentioned you
+                        </span>
+                    )}
                 </p>
 
-                <p className="q-bubble whitespace-pre-wrap break-words">{m.body}</p>
+                {body}
 
                 {m.ref && <InlineItemCard ref_={m.ref} />}
             </div>
@@ -407,53 +513,197 @@ function SystemCard({ tripId, message: m }: { tripId: string; message: ChatMessa
 
 /* --- ChatComposer -------------------------------------------------------- */
 
-function ChatComposer({ tripId }: { tripId: string }) {
-    const action = sendMessage.bind(null, tripId);
-    const [state, formAction, pending] = useActionState(action, EMPTY);
+/**
+ * The composer, with @mention autocomplete.
+ *
+ * Typing "@" opens the member list, filtered by what follows; arrow keys move,
+ * Enter or Tab picks, Escape dismisses. Picking inserts the member's handle as
+ * plain text (see `src/lib/mentions.ts` for why plain text). The input is a
+ * WAI-ARIA combobox so the list is announced and navigable without a mouse.
+ *
+ * The field clears the moment a message is sent, because the bubble has
+ * already appeared optimistically; a failed send puts the text back.
+ */
+function ChatComposer({
+    members,
+    onSend,
+}: {
+    members: ChatMemberView[];
+    onSend: (body: string) => Promise<string | null>;
+}) {
     const inputRef = useRef<HTMLInputElement>(null);
+    const listId = useId();
+    const [text, setText] = useState("");
+    const [caret, setCaret] = useState(0);
+    const [active, setActive] = useState(0);
+    // The "@" position the viewer pressed Escape on, so the list stays shut
+    // for that mention but opens again for the next one.
+    const [dismissedAt, setDismissedAt] = useState<number | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
-    // Clear the field after a successful send. Keyed on `ok` rather than done
-    // in the action, because the action returns to a form React still owns.
-    useEffect(() => {
-        if (state.ok && inputRef.current) {
-            inputRef.current.value = "";
-            inputRef.current.focus();
+    const mention = activeMentionQuery(text, caret);
+    const others = members.filter((m) => !m.isViewer);
+    const options = mention ? matchMembers(others, mention.query).slice(0, 6) : [];
+    const open = Boolean(mention) && options.length > 0 && dismissedAt !== mention?.start;
+    const activeIndex = Math.min(active, Math.max(0, options.length - 1));
+
+    function syncCaret() {
+        const el = inputRef.current;
+        if (el) setCaret(el.selectionStart ?? el.value.length);
+    }
+
+    function pick(member: ChatMemberView) {
+        if (!mention) return;
+        const insert = `@${preferredHandle(member, members)} `;
+        const next = text.slice(0, mention.start) + insert + text.slice(caret);
+        const pos = mention.start + insert.length;
+        setText(next);
+        setCaret(pos);
+        setActive(0);
+        requestAnimationFrame(() => {
+            inputRef.current?.focus();
+            inputRef.current?.setSelectionRange(pos, pos);
+        });
+    }
+
+    function insertAt() {
+        const el = inputRef.current;
+        const at = el?.selectionStart ?? text.length;
+        // A leading space keeps "@" from gluing onto the previous word, which
+        // would read as an email address and not open the list.
+        const needsSpace = at > 0 && !/\s/.test(text[at - 1]);
+        const insert = `${needsSpace ? " " : ""}@`;
+        const next = text.slice(0, at) + insert + text.slice(at);
+        const pos = at + insert.length;
+        setText(next);
+        setCaret(pos);
+        setDismissedAt(null);
+        requestAnimationFrame(() => {
+            el?.focus();
+            el?.setSelectionRange(pos, pos);
+        });
+    }
+
+    function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+        if (!open) return;
+
+        if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((activeIndex + 1) % options.length);
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((activeIndex - 1 + options.length) % options.length);
+        } else if (e.key === "Enter" || e.key === "Tab") {
+            e.preventDefault();
+            pick(options[activeIndex]);
+        } else if (e.key === "Escape") {
+            e.preventDefault();
+            setDismissedAt(mention?.start ?? null);
         }
-    }, [state.ok]);
+    }
+
+    function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+        const body = text.trim();
+        if (!body) {
+            setError("Write something first.");
+            return;
+        }
+
+        setError(null);
+        setText("");
+        setCaret(0);
+        setDismissedAt(null);
+        inputRef.current?.focus();
+
+        void onSend(body).then((failure) => {
+            if (!failure) return;
+            setError(failure);
+            // Only restore if they have not started typing something new.
+            setText((current) => current || body);
+        });
+    }
+
+    const optionId = (i: number) => `${listId}-option-${i}`;
 
     return (
         <div className="p-4 border-t border-[var(--border)]">
             <form
-                action={formAction}
-                className="flex items-center gap-2 p-1.5 pl-4 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)]"
+                onSubmit={onSubmit}
+                className="relative flex items-center gap-1 p-1.5 pl-4 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)]"
             >
+                {open && (
+                    <ul id={listId} role="listbox" aria-label="Mention someone" className="q-mention-menu">
+                        {options.map((m, i) => (
+                            <li
+                                key={m.displayName}
+                                id={optionId(i)}
+                                role="option"
+                                aria-selected={i === activeIndex}
+                                className="q-mention-option"
+                                // mousedown, not click: keep focus in the input.
+                                onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    pick(m);
+                                }}
+                                onMouseEnter={() => setActive(i)}
+                            >
+                                <Avatar
+                                    name={m.displayName}
+                                    colorIndex={m.colorIndex}
+                                    size="xs"
+                                    decorative
+                                />
+                                <span className="min-w-0 truncate">{m.displayName}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
                 <label className="q-sr-only" htmlFor="chat-composer">
-                    Message the group
+                    Message the group. Type @ to mention someone.
                 </label>
                 <input
                     ref={inputRef}
                     id="chat-composer"
                     name="body"
                     type="text"
-                    placeholder="Message the group"
-                    defaultValue={state.draft}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={open}
+                    aria-controls={open ? listId : undefined}
+                    aria-activedescendant={open ? optionId(activeIndex) : undefined}
+                    autoComplete="off"
+                    placeholder="Message the group, @ to mention"
+                    value={text}
                     maxLength={4000}
+                    onChange={(e) => {
+                        setText(e.target.value);
+                        setCaret(e.target.selectionStart ?? e.target.value.length);
+                        setActive(0);
+                    }}
+                    onSelect={syncCaret}
+                    onKeyDown={onKeyDown}
                     className="flex-1 min-w-0 bg-transparent border-0 outline-0 text-[14px] py-2"
                 />
                 <button
-                    type="submit"
-                    className="q-btn q-btn-primary !p-2.5 !rounded-full"
-                    disabled={pending}
+                    type="button"
+                    className="q-btn q-btn-quiet !p-2.5 !rounded-full"
+                    onClick={insertAt}
                 >
+                    <AtSign size={18} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="q-sr-only">Mention someone</span>
+                </button>
+                <button type="submit" className="q-btn q-btn-primary !p-2.5 !rounded-full">
                     <Send size={18} strokeWidth={1.75} aria-hidden="true" />
                     <span className="q-sr-only">Send message</span>
                 </button>
             </form>
 
-            {state.error && (
-                <p className="q-form-error mt-2">
+            {error && (
+                <p className="q-form-error mt-2" role="alert">
                     <CircleAlert size={15} strokeWidth={1.75} aria-hidden="true" />
-                    {state.error}
+                    {error}
                 </p>
             )}
         </div>

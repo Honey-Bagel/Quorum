@@ -91,7 +91,8 @@ npm run db:generate        # writes drizzle/NNNN_name.sql
 
 Migration `0001` (the `segment_changes` table) was applied this way. Weeks 5
 onward have needed no new migration — `expenses` and `expense_shares` were in
-`0000`. Do not
+`0000`. Migration `0003` adds `expenses.activity_id`, the link a confirmed
+activity keeps to the expense it creates; apply it the same way. Do not
 "fix" this by downgrading drizzle-kit — `npm audit fix --force` would take it
 from 0.31 to 0.18 and break the config format.
 
@@ -165,6 +166,7 @@ src/
 drizzle/
   0000, 0001      Schema migrations, both applied
   0002            RLS policies — apply directly, not via db:push
+  0003            expenses.activity_id (activity → expense link) — apply directly
 mockups/          Approved static HTML screens — the visual reference
 ```
 

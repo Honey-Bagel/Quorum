@@ -68,6 +68,7 @@ export default async function ExpensesPage({
         })),
         excluded: e.excluded,
         orphaned: e.orphaned,
+        fromActivity: e.activityId !== null,
     }));
 
     return (

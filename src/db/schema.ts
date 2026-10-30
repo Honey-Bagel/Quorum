@@ -238,10 +238,27 @@ export const expenses = pgTable(
         amountCents: integer("amount_cents").notNull(),
         description: text("description").notNull(),
         category: text("category"),
+        /**
+         * Set while this expense is kept in step with a confirmed activity:
+         * cost each × the people going, split between them. Cleared the moment
+         * someone edits the expense by hand — from then on it is an ordinary
+         * expense and the activity stops rewriting it. Unique, because one
+         * activity produces at most one expense.
+         *
+         * `set null` rather than cascade so a database-level delete can never
+         * silently take money records with it; the activity actions remove a
+         * still-linked expense explicitly.
+         */
+        activityId: uuid("activity_id").references(() => activities.id, {
+            onDelete: "set null",
+        }),
         occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     },
-    (t) => [index("expenses_trip_idx").on(t.tripId)],
+    (t) => [
+        index("expenses_trip_idx").on(t.tripId),
+        uniqueIndex("expenses_activity_idx").on(t.activityId),
+    ],
 );
 
 /**

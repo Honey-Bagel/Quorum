@@ -113,6 +113,25 @@ export function fromZonedParts(
 }
 
 /**
+ * Step a plain calendar date by whole days — "2026-10-31", 1 -> "2026-11-01".
+ *
+ * Calendar arithmetic, not instant arithmetic: adding 24 hours to an instant
+ * lands on the wrong wall-clock time across a DST change, so this works on
+ * the date alone (in UTC, where no day is 23 or 25 hours long) and the caller
+ * anchors the result in a zone through `fromZonedParts`.
+ *
+ * Returns null when the input is not a well-formed date.
+ */
+export function addCalendarDays(date: string, days: number): string | null {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!m) return null;
+    const [, year, month, day] = m.map(Number);
+    const ms = Date.UTC(year, month - 1, day + days);
+    if (Number.isNaN(ms)) return null;
+    return format(new TZDate(ms, "UTC"), "yyyy-MM-dd");
+}
+
+/**
  * Format a plain calendar date — "2026-10-24" -> "Thu 24 Oct".
  *
  * A `date` column is a calendar date, not an instant: the 24th is the 24th

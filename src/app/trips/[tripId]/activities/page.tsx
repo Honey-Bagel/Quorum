@@ -41,18 +41,24 @@ export default async function ActivitiesPage({
         title: a.title,
         status: a.status,
         iconName: activityIconName(a.title),
-        // Pre-formatted in the destination zone. "Fri 25 Oct, 7:00pm — 9:00pm"
+        // Pre-formatted in the destination zone. "Fri 25 Oct, 7:00pm — 9:00pm",
+        // or "Fri 25 Oct, 10:00pm — Sat 1:00am" when it runs past midnight —
+        // a bare "1:00am" would read as before it started.
         when: a.startsAtUtc
             ? a.endsAtUtc
                 ? `${inZone(a.startsAtUtc, zone, "EEE d MMM, h:mmaaa")} — ${inZone(
                       a.endsAtUtc,
                       zone,
-                      "h:mmaaa",
+                      inZone(a.startsAtUtc, zone, "yyyy-MM-dd") ===
+                          inZone(a.endsAtUtc, zone, "yyyy-MM-dd")
+                          ? "h:mmaaa"
+                          : "EEE h:mmaaa",
                   )}`
                 : inZone(a.startsAtUtc, zone, "EEE d MMM, h:mmaaa")
             : null,
         placeName: a.placeName,
         costLabel: typeof a.estimatedCostCents === "number" ? money(a.estimatedCostCents) : null,
+        expenseLabel: expenseLabel(a),
         proposedByName: a.proposedByName,
         proposedByMe: a.proposedById === result.viewerUserId,
         going: a.rsvps
@@ -106,6 +112,25 @@ export default async function ActivitiesPage({
             }
         />
     );
+}
+
+/**
+ * What the card says about the activity's expense, or null when it has none
+ * and is not going to — a proposal, or an activity with no cost.
+ */
+function expenseLabel(a: Awaited<ReturnType<typeof listActivities>>["rows"][number]) {
+    if (a.linkedExpense) {
+        const n = a.linkedExpense.shareCount;
+        return `${money(a.linkedExpense.amountCents)} in expenses, split ${n} ${
+            n === 1 ? "way" : "ways"
+        }`;
+    }
+    // With people going but no link, the expense was taken over by hand (or
+    // predates the link) — saying "once someone is in" would be wrong.
+    if (a.status === "confirmed" && (a.estimatedCostCents ?? 0) > 0 && a.goingCount === 0) {
+        return "Added to expenses once someone is in";
+    }
+    return null;
 }
 
 /**

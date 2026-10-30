@@ -14,7 +14,14 @@
  *
  * Invariant 2: times arrive as a date and a time in the trip's destination
  * zone and become UTC instants through `fromZonedParts`. The form asks "7pm
- * Friday" and means 7pm where the trip is, exactly as the deadline does.
+ * Friday" and means 7pm where the trip is, exactly as the deadline does. An
+ * end time earlier than the start runs past midnight: 10pm to 1am ends the
+ * next day, the way anyone writing the times down would mean it.
+ *
+ * THE LINKED EXPENSE. A confirmed activity with a cost each becomes an
+ * expense of cost × the people going (`syncActivityExpense`). Every action
+ * here that changes one of those inputs re-syncs it in the same transaction
+ * as the change itself.
  *
  * WHO MAY DO WHAT. Anyone on the trip may propose an activity and RSVP to any
  * activity. Editing and deleting are limited to the person who proposed it and
@@ -27,10 +34,10 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { activities, activityRsvps } from "@/db/schema";
+import { activities, activityRsvps, expenses } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
-import { activityInTrip } from "@/lib/activities";
-import { fromZonedParts } from "@/lib/format";
+import { activityInTrip, syncActivityExpense } from "@/lib/activities";
+import { addCalendarDays, fromZonedParts } from "@/lib/format";
 import { parseDollarsToCents } from "@/lib/money";
 import { trips } from "@/db/schema";
 
@@ -68,8 +75,11 @@ const ActivitySchema = z
         message: "An end time needs a start time.",
         path: ["startTime"],
     })
-    .refine((v) => !v.endTime || !v.startTime || v.endTime > v.startTime, {
-        message: "The end time is before the start time.",
+    // An earlier end time is not an error — it runs past midnight. Only the
+    // same time is refused, because it is either zero minutes or a full day
+    // and the form cannot tell which was meant.
+    .refine((v) => !v.endTime || !v.startTime || v.endTime !== v.startTime, {
+        message: "The end time is the same as the start time.",
         path: ["endTime"],
     });
 
@@ -136,7 +146,11 @@ export async function saveActivity(
         }
 
         if (v.endTime) {
-            endsAtUtc = fromZonedParts(v.date, v.endTime, trip.zone);
+            // "HH:mm" compares correctly as a string. An end before the start
+            // is on the next calendar day — a date step, not +24 hours, so a
+            // DST change overnight cannot shift the wall-clock end.
+            const endDate = v.endTime < v.startTime ? addCalendarDays(v.date, 1) : v.date;
+            endsAtUtc = endDate ? fromZonedParts(endDate, v.endTime, trip.zone) : null;
             if (!endsAtUtc) {
                 return { fieldErrors: { endTime: "That is not a real time." }, values: raw };
             }
@@ -170,23 +184,46 @@ export async function saveActivity(
             };
         }
 
-        await db.update(activities).set(values).where(eq(activities.id, v.activityId));
+        // Confirmed is the organizer's to give and to take away, on edit as on
+        // create. The dialog does not offer it to anyone else, so their form
+        // would otherwise post "proposed" and silently un-confirm — and since
+        // confirming now creates an expense, that would delete money.
+        const status =
+            membership.role !== "organizer" &&
+            (existing.status === "confirmed" || v.status === "confirmed")
+                ? existing.status
+                : v.status;
+
+        const activityId = v.activityId;
+        await db.transaction(async (tx) => {
+            await tx
+                .update(activities)
+                .set({ ...values, status })
+                .where(eq(activities.id, activityId));
+            // A changed cost, title or date moves the linked expense with it.
+            await syncActivityExpense(tx, tripId, activityId);
+        });
     } else {
         // Confirming is the organizer's call: confirmed means the group agreed,
         // and a member confirming their own proposal would be asserting that.
         const status =
             v.status === "confirmed" && membership.role !== "organizer" ? "proposed" : v.status;
 
-        await db.insert(activities).values({
-            ...values,
-            status,
-            tripId,
-            proposedBy: user.id,
+        await db.transaction(async (tx) => {
+            const [created] = await tx
+                .insert(activities)
+                .values({
+                    ...values,
+                    status,
+                    tripId,
+                    proposedBy: user.id,
+                })
+                .returning({ id: activities.id });
+            await syncActivityExpense(tx, tripId, created.id);
         });
     }
 
-    revalidatePath(`/trips/${tripId}/activities`);
-    revalidatePath(`/trips/${tripId}`);
+    revalidateActivityPaths(tripId);
 
     return { ok: true };
 }
@@ -215,15 +252,20 @@ export async function setRsvp(
     const activity = await activityInTrip(tripId, activityId);
     if (!activity) return { error: "That activity is not on this trip." };
 
-    await db
-        .insert(activityRsvps)
-        .values({ activityId, userId: user.id, state: parsedState.data })
-        .onConflictDoUpdate({
-            target: [activityRsvps.activityId, activityRsvps.userId],
-            set: { state: parsedState.data },
-        });
+    await db.transaction(async (tx) => {
+        await tx
+            .insert(activityRsvps)
+            .values({ activityId, userId: user.id, state: parsedState.data })
+            .onConflictDoUpdate({
+                target: [activityRsvps.activityId, activityRsvps.userId],
+                set: { state: parsedState.data },
+            });
+        // On a confirmed activity with a cost, "I'm in" puts you on its
+        // expense and "Out" takes you off.
+        await syncActivityExpense(tx, tripId, activityId);
+    });
 
-    revalidatePath(`/trips/${tripId}/activities`);
+    revalidateActivityPaths(tripId);
     return { ok: true };
 }
 
@@ -253,10 +295,18 @@ export async function deleteActivity(
         return { error: "Only the person who proposed this, or the organizer, can remove it." };
     }
 
-    await db.delete(activities).where(and(eq(activities.id, activityId), eq(activities.tripId, tripId)));
+    await db.transaction(async (tx) => {
+        // The expense it was keeping in step goes with it. One already edited
+        // by hand has no link any more, so it stays — it is a real record now.
+        await tx
+            .delete(expenses)
+            .where(and(eq(expenses.tripId, tripId), eq(expenses.activityId, activityId)));
+        await tx
+            .delete(activities)
+            .where(and(eq(activities.id, activityId), eq(activities.tripId, tripId)));
+    });
 
-    revalidatePath(`/trips/${tripId}/activities`);
-    revalidatePath(`/trips/${tripId}`);
+    revalidateActivityPaths(tripId);
 
     return { ok: true };
 }
@@ -289,11 +339,23 @@ export async function setActivityStatus(
     const activity = await activityInTrip(tripId, activityId);
     if (!activity) return { error: "That activity is not on this trip." };
 
-    await db
-        .update(activities)
-        .set({ status: parsedStatus.data })
-        .where(eq(activities.id, activityId));
+    await db.transaction(async (tx) => {
+        await tx
+            .update(activities)
+            .set({ status: parsedStatus.data })
+            .where(eq(activities.id, activityId));
+        // Confirming adds the expense; un-confirming or cancelling removes it.
+        await syncActivityExpense(tx, tripId, activityId);
+    });
 
-    revalidatePath(`/trips/${tripId}/activities`);
+    revalidateActivityPaths(tripId);
     return { ok: true };
+}
+
+/** Every screen an activity write can change, now that it can move money. */
+function revalidateActivityPaths(tripId: string) {
+    revalidatePath(`/trips/${tripId}/activities`);
+    revalidatePath(`/trips/${tripId}`);
+    revalidatePath(`/trips/${tripId}/expenses`);
+    revalidatePath(`/trips/${tripId}/balance`);
 }

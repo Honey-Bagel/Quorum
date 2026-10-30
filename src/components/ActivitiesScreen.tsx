@@ -23,6 +23,7 @@
  */
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
     Beer,
     Calendar,
@@ -38,6 +39,7 @@ import {
     Music,
     Pencil,
     Plus,
+    Receipt,
     ShoppingBag,
     Trees,
     TriangleAlert,
@@ -59,6 +61,8 @@ export interface ActivityView {
     when: string | null;
     placeName: string | null;
     costLabel: string | null;
+    /** "$120.00 in expenses, split 3 ways", when the activity feeds one. */
+    expenseLabel: string | null;
     proposedByName: string;
     proposedByMe: boolean;
     going: { displayName: string; colorIndex: number }[];
@@ -511,6 +515,17 @@ function ActivityCard({
                     <MetaRow icon={DollarSign}>
                         <span className="tabular">{a.costLabel}</span>
                         <span className="text-[var(--text-muted)]"> each, estimated</span>
+                    </MetaRow>
+                )}
+
+                {a.expenseLabel && (
+                    <MetaRow icon={Receipt}>
+                        <Link
+                            href={`/trips/${tripId}/expenses`}
+                            className="tabular underline decoration-[var(--border-strong)] underline-offset-2 hover:decoration-[var(--primary)]"
+                        >
+                            {a.expenseLabel}
+                        </Link>
                     </MetaRow>
                 )}
             </ul>

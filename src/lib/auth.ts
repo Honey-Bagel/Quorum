@@ -9,6 +9,7 @@
  * `requireMembership` on it in the same request.
  */
 
+import { cache } from "react";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { memberships, users } from "@/db/schema";
@@ -37,14 +38,28 @@ export class NotOrganizerError extends Error {
     }
 }
 
-/** The signed-in auth user, or null. */
-export async function getSessionUser() {
+/**
+ * The signed-in auth user, or null.
+ *
+ * `getUser()` is an HTTP round trip to Supabase Auth, not a cookie read — it
+ * revalidates the token server-side, which is why it is the right call for an
+ * authorization check. A trip page used to make it three or four times per
+ * request (layout, page, and each `require*` helper the page's data functions
+ * call), and every one sat on the critical path. React's `cache` makes it
+ * once per request. It never outlives the request, so no other session can
+ * read it.
+ *
+ * Only the identity is cached, not `requireUser`/`requireMembership`: their
+ * rows can change inside one request (a settings save re-renders the page in
+ * the same response), and a cached profile would render the old name.
+ */
+export const getSessionUser = cache(async () => {
     const supabase = await createServerSupabase();
     const {
         data: { user },
     } = await supabase.auth.getUser();
     return user;
-}
+});
 
 /** The signed-in user's profile row. Throws when not signed in. */
 export async function requireUser() {

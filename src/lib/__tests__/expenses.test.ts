@@ -20,6 +20,7 @@ function expense(overrides: Partial<ExpenseRow> = {}): ExpenseRow {
         amountCents: 10000,
         occurredAt: new Date("2026-10-26T19:00:00Z"),
         payerId: "user-a",
+        activityId: null,
         payerName: "Ana",
         payerColorIndex: 1,
         shares: [

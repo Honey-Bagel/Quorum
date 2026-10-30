@@ -10,7 +10,31 @@ import {
     zoneAbbrev,
     fromZonedParts,
     inZone,
+    addCalendarDays,
 } from "../format";
+
+describe("addCalendarDays", () => {
+    it("steps across a month and a year boundary", () => {
+        expect(addCalendarDays("2026-10-31", 1)).toBe("2026-11-01");
+        expect(addCalendarDays("2026-12-31", 1)).toBe("2027-01-01");
+    });
+
+    it("handles a leap day", () => {
+        expect(addCalendarDays("2028-02-28", 1)).toBe("2028-02-29");
+    });
+
+    it("rejects a malformed date", () => {
+        expect(addCalendarDays("31/10/2026", 1)).toBeNull();
+    });
+
+    it("lands on the next wall-clock day across a DST change", () => {
+        // US DST ends 1 Nov 2026: that day is 25 hours long in Los Angeles.
+        // 11pm Saturday to 12:30am Sunday must be the next calendar day.
+        const next = addCalendarDays("2026-10-31", 1)!;
+        const end = fromZonedParts(next, "00:30", "America/Los_Angeles");
+        expect(inZone(end!, "America/Los_Angeles", "yyyy-MM-dd HH:mm")).toBe("2026-11-01 00:30");
+    });
+});
 
 describe("money", () => {
     it("renders cents as dollars", () => {
