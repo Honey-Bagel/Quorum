@@ -20,11 +20,14 @@ CS4800 Software Engineering with AI · Term project · Jack Schoebel
 | Auth | Supabase Auth — email + Discord OAuth |
 | LLM | Anthropic API (Claude Sonnet 5), confirmation parsing |
 | Email | Resend + React Email |
-| Realtime | Supabase Realtime (chat, pledge counts) |
-| Maps | Google Places, activity locations |
-| Calendar | `.ics` export; Google Calendar OAuth optional |
-| Tests | Vitest — solvers and formatting |
-| Hosting | Vercel + Vercel Cron |
+| Realtime | Supabase Realtime Broadcast — a content-free "something changed" signal for chat; the data itself is still read server-side, so invariant 7 holds |
+| Maps | Google Maps JavaScript + Places API (New) — core: place picker, trip map, destination timezone. Offline airport list for origins |
+| Exchange rates | Frankfurter (ECB reference rates, no key) |
+| Calendar | `.ics` export and a subscription feed at a token URL (`/api/calendar/[token]`); no OAuth |
+| Notifications | `notifyTrip` fan-out to in-app system cards, Resend email, and a per-trip Discord channel webhook |
+| Monitoring | Sentry (errors, user id only), PostHog (analytics, honours Do Not Track) — both off when their key is blank |
+| Tests | Vitest — solvers, money, notifications, places, lifecycle |
+| Hosting | Vercel + two Vercel Crons; CI on GitHub Actions |
 
 **Supabase is used as managed Postgres plus auth, not as a data API.** All
 queries run server-side through Drizzle after an explicit membership check in
@@ -58,12 +61,17 @@ it could not reach the parser and manual entry still works.
 | Command | Does |
 |---|---|
 | `npm run dev` | Dev server |
-| `npm test` | Run the test suite (160 tests) |
+| `npm test` | Run the test suite (557 tests, 31 files) |
 | `npm run test:watch` | Tests in watch mode |
 | `npm run db:generate` | Generate a SQL migration from the schema |
 | `npm run db:push` | Push the schema straight to the database — **currently broken, see below** |
 | `npm run db:studio` | Browse the database |
 | `npm run build` | Production build |
+
+**Run tests from PowerShell or cmd on this Windows checkout** (any shell that
+reports a lowercase drive letter, e.g. `e:`). Under Git Bash every test file
+fails with `Cannot read properties of undefined (reading 'config')` because the
+drive-letter casing makes vitest load its runner twice.
 
 ### `db:push` is broken against this database
 
@@ -117,6 +125,13 @@ src/
     trips/[tripId]/chat/        Thread, composer, rail + actions.ts
     trips/[tripId]/settings/    Trip details, invite code, roster + actions.ts
     trips/[tripId]/export/      route.ts — the .ics download
+    trips/[tripId]/dates/       Date poll: options, votes, lock + actions.ts
+    account/                    Profile, pay handles, notifications, delete
+    account/export/             route.ts — the personal data export
+    privacy/, terms/            Legal pages (contact from NEXT_PUBLIC_CONTACT_EMAIL)
+    api/calendar/[token]/       Calendar subscription feed, gated by the token
+    api/cron/cleanup/           Retention sweep, gated on CRON_SECRET
+    join/[code]/opengraph-image Invite link preview image
   components/
     nav.ts                TRIP_NAV — the one nav model
     Sidebar, TopBar, TripNav, Avatar, InviteLink, ...
@@ -131,6 +146,11 @@ src/
     ActivitiesScreen, ActivityControls, ProposeActivityDialog
     ChatScreen                        Thread, system cards, composer, rail
     SettingsScreen                    Trip settings (no comp; built from q-*)
+    DatePollScreen, WhatIfPreview     Date poll and what-if flight preview
+    places/                           PlacePicker and the trip map
+    OnboardingCard, ExampleTrip       Checklist and the example trip
+    DiscordSection, CalendarFeedSection, TripCurrencySection, TripDangerZone
+    useChatRealtime.ts                Broadcast subscription, 60s polling fallback
   db/
     schema.ts     Drizzle schema — the data model from the design doc
     index.ts      Lazy-connecting Drizzle client
@@ -159,6 +179,22 @@ src/
     money.ts      parseDollarsToCents — the one dollars-to-cents boundary
     invite.ts     Invite codes, member colour assignment
     timezones.ts  IANA options for the trip form
+    -- money & currency
+    fx.ts, currency-entry.ts, trip-currency.ts      Frankfurter rates, one-time conversion
+    settlements.ts, expense-split.ts, pay-links.ts  Mark-as-paid, uneven splits, Venmo/PayPal
+    -- notifications
+    notify.ts, notify-events.ts   notifyTrip fan-out and the event catalogue
+    discord.ts, invite-emails.ts, mentions.ts, handles.ts
+    realtime.ts, calendar.ts, calendar-token.ts     Broadcast signal, calendar feed
+    -- places/
+    places/       loader, parse, map-model, geo, timezone, origin, airports (offline)
+    -- planning
+    date-poll.ts, date-poll-data.ts, whatif.ts      Pure logic / reads / preview
+    -- account & lifecycle
+    account.ts, account-constants.ts, trip-lifecycle.ts, trip-status.ts, trip-list.ts
+    checklist.ts, example-trip.ts, example-seed.ts, invite-preview(-data).ts
+    -- infra
+    rate-limit.ts, analytics.ts, safe-next.ts, cron-auth.ts
     format.ts     Money and timezone rendering, deadlineStatus, relativeOrTime
     supabase.ts   Auth clients
     __tests__/    Solver and formatting tests
@@ -167,6 +203,9 @@ drizzle/
   0000, 0001      Schema migrations, both applied
   0002            RLS policies — apply directly, not via db:push
   0003            expenses.activity_id (activity → expense link) — apply directly
+  0004            Production foundation: settlements, date_poll_options/votes,
+                  rate_limits, multi-currency + place columns. Applied to the
+                  live DB on 2026-11-18; RLS enabled on its four new tables
 mockups/          Approved static HTML screens — the visual reference
 ```
 
@@ -233,6 +272,13 @@ but no week in the design doc's plan:
 All seven approved comps in `mockups/` are built. See [PLAN.md](PLAN.md) for
 the six phases this was delivered in and the decisions behind each.
 
+### Multi-currency
+
+Every `*Cents` column is minor units of `trips.currency`. A foreign-currency
+entry is converted **once, server-side**, at a recorded Frankfurter rate, and
+the original amount, currency and `fx_rate` are kept alongside it. Solvers only
+ever see one currency, so invariants 1 and 3 are untouched.
+
 ### The fourth solver
 
 `src/lib/quorum.ts` joined `overlap`, `burden` and `rebalance` in week 8. It is
@@ -248,13 +294,22 @@ header comment there.
 # 2. Set every variable from .env.example in the Vercel dashboard.
 # 3. NEXT_PUBLIC_APP_URL *must* change to the production URL — it is what
 #    invite links are built from, so a stale value sends people to localhost.
-# 4. Apply drizzle/0002_rls_policies.sql (see below).
+# 4. Apply drizzle/0002_rls_policies.sql and 0004 (see below).
 ```
+
+CI (`.github/workflows/ci.yml`) runs tests, `tsc`, lint and `npm run build` on
+GitHub for every push, so a broken `"use client"` import is caught there even
+though the build is not run locally.
+
+The Content-Security-Policy lives in `next.config.ts`. On first deploy open the
+browser console and look for CSP violations (maps, Sentry, PostHog and Realtime
+websockets are the likely ones) and loosen only what is needed.
 
 `vercel.json` registers the deadline sweep at `/api/cron/deadline`, daily at
 15:00 UTC. The route is gated on `CRON_SECRET`, which Vercel sends as
 `Authorization: Bearer <secret>`; a manual run can pass `?secret=` instead.
-**A blank `CRON_SECRET` makes the route refuse rather than run open** — it is
+A second cron, `/api/cron/cleanup` (daily 04:00 UTC), runs the retention sweep
+under the same auth. **A blank `CRON_SECRET` makes the route refuse rather than run open** — it is
 the one place in the app where degrading gracefully would be wrong.
 
 ### Row Level Security
@@ -284,16 +339,26 @@ pooler, port 6543) and the API URL + anon key. For Discord login: Discord
 Developer Portal → new application → OAuth2 → add the Supabase callback URL,
 then paste the client ID and secret into Supabase Auth → Providers → Discord.
 
-**Google Maps** — enable Places API and Maps JavaScript API in a GCP project.
-**Restrict the key to your domains before the repo goes public.** It ships in
-the browser bundle and an unrestricted key can be billed by anyone.
-
-**Google Calendar** — register the OAuth consent screen early; review is a
-queue, not a build step. `.ics` export works with no credentials at all and is
-the fallback if review stalls.
+**Google Maps** — enable Maps JavaScript API and Places API (New) in a GCP
+project; create an HTTP-referrer-restricted key limited to those two APIs.
+**Restrict it before the repo goes public.** It ships in the browser bundle and
+an unrestricted key can be billed by anyone. Blank degrades to plain text fields
+and a list instead of a map.
 
 **Resend** — API key, then verify a domain (or use `onboarding@resend.dev` for
-development).
+development). Also use Resend as Supabase's custom SMTP (Auth → SMTP settings):
+the built-in mailer allows only a few magic-link emails per hour.
+
+**Sentry** — create a project; set `SENTRY_DSN` and `NEXT_PUBLIC_SENTRY_DSN`.
+
+**PostHog** — set `NEXT_PUBLIC_POSTHOG_KEY` (and the host if not US cloud).
+
+**Discord notifications** — no bot or app. An organizer pastes a channel
+webhook URL in trip settings and Quorum posts to it.
+
+**`SUPABASE_SERVICE_ROLE_KEY`** (optional, server-only, never `NEXT_PUBLIC_`) —
+lets account deletion also remove the Supabase auth user, and is used for the
+realtime broadcast if set.
 
 ## Known warnings
 

@@ -1,3 +1,70 @@
+## Production overhaul (2026-11-18)
+
+Branch `production-overhaul` merged six workstreams on top of the finished
+ten-week build. 557 tests pass; migration 0004 is applied to the live DB.
+
+### What was built
+
+- **A. Hardening / infra** — safe redirects (`safe-next`), rate limits
+  (`rate-limit`, `rate_limits` table), CSP and security headers in
+  `next.config.ts`, Sentry, PostHog, CI workflow, `/privacy` and `/terms`,
+  retention cron (`/api/cron/cleanup`).
+- **B. Money** — settlements ("mark as paid"), multi-currency (Frankfurter,
+  converted once, original kept), uneven split editor, Venmo/PayPal pay links,
+  rebalance-preserving edits.
+- **C. Notifications** — `notifyTrip` fan-out, Discord webhook, Resend email,
+  realtime chat (Broadcast signal), calendar subscription feed.
+- **D. Maps** — PlacePicker, trip map, offline airport origins, timezone lookup
+  from coordinates.
+- **E. Account / lifecycle / onboarding** — `/account`, data export, account
+  deletion, archive/delete trip, trip-list status, onboarding checklist,
+  example trip, invite OG images, 10 member colours, web manifest.
+- **F. Planning** — date poll (`/trips/[tripId]/dates`) and what-if flight
+  preview.
+
+### Settled product decisions
+
+- Any member can edit anything.
+- Google Maps is the map provider.
+- Discord is a channel webhook only; no bot.
+- Multi-currency is in scope.
+- Launching for real users during the term.
+
+### Conventions worth knowing
+
+- Example trips: invite code prefix `ex-`; placeholder member emails are
+  `example+<uuid>@quorum.invalid` and are never mailed.
+- A Discord webhook is marked dead by an `invalid:` prefix in
+  `trips.discord_webhook_url`.
+- Date poll "locked" means the trip dates equal an option's range; reopening
+  clears the trip dates.
+- The rebalance dial is relative to the **current stored split**, so applying a
+  partial position twice compounds toward equal burden.
+- `npm run build` is not run locally (the user's call). Check `"use client"`
+  imports by hand; CI builds on GitHub.
+- Run tests from PowerShell/cmd (lowercase drive letter); Git Bash fails.
+
+### NOT verified
+
+Nothing from the overhaul has been exercised against the live DB, a browser,
+Google, Discord, Resend, Realtime or Frankfurter. Only unit tests have run.
+Smoke-test first, in this order:
+
+1. Sign-in -> create trip -> invite/join.
+2. Add an expense in a foreign currency (rate fetch, stored original).
+3. Mark a settle-up payment as paid.
+4. Date poll: vote, lock, reopen.
+5. Account deletion (with and without `SUPABASE_SERVICE_ROLE_KEY`).
+6. Calendar feed URL subscribed in a real calendar app.
+7. Realtime chat across two browsers.
+8. CSP violations in the browser console on every main page.
+
+---
+
+> Everything below predates the overhaul. Its "What is left" and environment
+> notes are historical; where they disagree with the section above or with
+> README.md, trust those.
+
 ## Context
 
 Quorum is a CS4800 term project: a trip coordinator for online friend groups
