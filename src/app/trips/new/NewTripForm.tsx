@@ -12,6 +12,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { CircleAlert } from "lucide-react";
 import { createTrip, type TripFormState } from "../actions";
+import { DestinationField } from "@/components/places/DestinationField";
 
 const EMPTY: TripFormState = {};
 
@@ -27,7 +28,7 @@ export function NewTripForm({
     const errors = state.fieldErrors ?? {};
 
     // Kept in state so the deadline hint can name the zone as the user changes it.
-    const [zone, setZone] = useState(defaultTimezone);
+    const [zone, setZone] = useState(v.destinationTimezone || defaultTimezone);
 
     return (
         <form action={formAction} className="flex flex-col gap-5">
@@ -48,13 +49,16 @@ export function NewTripForm({
                 autoFocus
             />
 
-            <Field
-                label="Destination"
-                name="destination"
+            <DestinationField
                 error={errors.destination}
-                defaultValue={v.destination}
-                placeholder="Portland, Oregon"
-                required
+                defaultValue={{
+                    name: v.destination,
+                    placeId: v.destinationPlaceId,
+                    lat: v.destinationLat ? Number(v.destinationLat) : null,
+                    lng: v.destinationLng ? Number(v.destinationLng) : null,
+                }}
+                timezones={timezones}
+                onZone={setZone}
             />
 
             <div>
@@ -65,7 +69,7 @@ export function NewTripForm({
                     id="destinationTimezone"
                     name="destinationTimezone"
                     className={`q-input mt-1.5 ${errors.destinationTimezone ? "q-input-error" : ""}`}
-                    defaultValue={v.destinationTimezone || defaultTimezone}
+                    value={zone}
                     onChange={(e) => setZone(e.target.value)}
                     aria-describedby="tz-hint"
                     required

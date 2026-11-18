@@ -35,6 +35,7 @@ import { TripStats } from "@/components/TripStats";
 import { CostPerPersonCard } from "@/components/CostPerPersonCard";
 import { UpcomingCard } from "@/components/UpcomingCard";
 import { StandingShrinkBanner } from "@/components/StandingShrinkBanner";
+import { TripMapSection } from "@/components/places/TripMapSection";
 
 export default async function TripOverviewPage({
     params,
@@ -239,6 +240,9 @@ export default async function TripOverviewPage({
                     <UpcomingCard tripId={trip.id} activities={upcoming} />
                 </div>
             </div>
+
+            {/* ===== Map: destination, stays, activities, where everyone is coming from ===== */}
+            <TripMapSection tripId={trip.id} />
 
             {/* ===== Roster ===== */}
             <section className="q-card p-5 mt-6">

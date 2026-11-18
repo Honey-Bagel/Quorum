@@ -33,6 +33,8 @@ import {
 } from "@/app/trips/[tripId]/lodging/actions";
 import { LODGING_KINDS, kindTakesCost, type LodgingKind } from "@/lib/lodging-kinds";
 import { money } from "@/lib/format";
+import { PlacePicker } from "@/components/places/PlacePicker";
+import { mapsSearchUrl } from "@/lib/places/maps-links";
 
 const EMPTY_SAVE: LodgingFormState = {};
 const EMPTY_DELETE: DeleteLodgingState = {};
@@ -49,6 +51,11 @@ export interface LodgingView {
         costCents: number | null;
         nights: number | null;
         notes: string | null;
+        /** Where they are staying, when entered. */
+        placeName?: string | null;
+        placeId?: string | null;
+        placeLat?: number | null;
+        placeLng?: number | null;
     } | null;
 }
 
@@ -89,9 +96,12 @@ export function LodgingList({
     tripId,
     rows,
     nightsHint,
+    bias,
 }: {
     tripId: string;
     rows: LodgingView[];
+    /** Trip destination, to bias place suggestions towards it. */
+    bias?: { lat: number; lng: number } | null;
     /** Nights implied by the trip dates, offered as the placeholder. */
     nightsHint: number | null;
 }) {
@@ -174,6 +184,7 @@ export function LodgingList({
                     tripId={tripId}
                     view={dialog.view}
                     nightsHint={nightsHint}
+                    bias={bias}
                     onClose={() => setDialog((d) => ({ ...d, open: false }))}
                 />
             )}
@@ -225,6 +236,37 @@ function LodgingRowView({
                             </span>
                         )}
                         {l.notes && <span className="truncate">· {l.notes}</span>}
+                        {l.placeName && (
+                            <span>
+                                · {l.placeName}
+                                {mapsSearchUrl({
+                                    name: l.placeName,
+                                    placeId: l.placeId,
+                                    lat: l.placeLat,
+                                    lng: l.placeLng,
+                                }) && (
+                                    <>
+                                        {" · "}
+                                        <a
+                                            href={
+                                                mapsSearchUrl({
+                                                    name: l.placeName,
+                                                    placeId: l.placeId,
+                                                    lat: l.placeLat,
+                                                    lng: l.placeLng,
+                                                }) ?? undefined
+                                            }
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="underline"
+                                        >
+                                            Open in Maps
+                                            <span className="q-sr-only"> ({l.placeName})</span>
+                                        </a>
+                                    </>
+                                )}
+                            </span>
+                        )}
                     </p>
                 ) : (
                     <p className="q-caption mt-0.5 flex items-center gap-1.5">
@@ -352,11 +394,13 @@ function LodgingDialog({
     tripId,
     view,
     nightsHint,
+    bias,
     onClose,
 }: {
     tripId: string;
     view: LodgingView;
     nightsHint: number | null;
+    bias?: { lat: number; lng: number } | null;
     onClose: () => void;
 }) {
     const action = saveLodging.bind(null, tripId);
@@ -524,6 +568,32 @@ function LodgingDialog({
                                 )}
                             </div>
                         )}
+
+                        <div>
+                            <label htmlFor="lodging-place" className="q-label">
+                                Where {view.isViewer ? "you're" : "they're"} staying{" "}
+                                <span className="font-normal text-[var(--text-muted)]">
+                                    (optional)
+                                </span>
+                            </label>
+                            <PlacePicker
+                                id="lodging-place"
+                                name="placeName"
+                                hiddenNames={{
+                                    placeId: "placeId",
+                                    lat: "placeLat",
+                                    lng: "placeLng",
+                                }}
+                                defaultValue={{
+                                    name: view.lodging?.placeName,
+                                    placeId: view.lodging?.placeId,
+                                    lat: view.lodging?.placeLat,
+                                    lng: view.lodging?.placeLng,
+                                }}
+                                bias={bias}
+                                placeholder="Hyatt Regency, Portland"
+                            />
+                        </div>
 
                         <div>
                             <label htmlFor="lodging-nights" className="q-label">

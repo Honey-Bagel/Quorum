@@ -19,6 +19,7 @@ import { db } from "@/db";
 import { lodging, memberships } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
 import { parseDollarsToCents } from "@/lib/money";
+import { placeFieldsFromForm } from "@/lib/places/parse";
 import { kindTakesCost, type LodgingKind } from "@/lib/lodging";
 
 export interface LodgingFormState {
@@ -34,6 +35,7 @@ const LodgingSchema = z.object({
     cost: z.string().optional().or(z.literal("")),
     nights: z.string().optional().or(z.literal("")),
     notes: z.string().trim().max(500).optional().or(z.literal("")),
+    placeName: z.string().trim().max(200).optional().or(z.literal("")),
 });
 
 /**
@@ -56,6 +58,7 @@ export async function saveLodging(
         cost: String(formData.get("cost") ?? ""),
         nights: String(formData.get("nights") ?? ""),
         notes: String(formData.get("notes") ?? ""),
+        placeName: String(formData.get("placeName") ?? ""),
     };
 
     const parsed = LodgingSchema.safeParse(raw);
@@ -109,6 +112,10 @@ export async function saveLodging(
         costCents,
         nights,
         notes: v.notes || null,
+        placeName: v.placeName || null,
+        ...(v.placeName
+            ? lodgingPlace(formData)
+            : { placeId: null, placeLat: null, placeLng: null }),
     };
 
     if (existing) {
@@ -122,6 +129,11 @@ export async function saveLodging(
     revalidatePath(`/trips/${tripId}`);
 
     return { ok: true };
+}
+
+function lodgingPlace(formData: FormData) {
+    const p = placeFieldsFromForm(formData, { placeId: "placeId", lat: "placeLat", lng: "placeLng" });
+    return { placeId: p.placeId, placeLat: p.lat, placeLng: p.lng };
 }
 
 function parseNights(input: string): number | null | "invalid" {

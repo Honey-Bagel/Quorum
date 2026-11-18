@@ -18,6 +18,7 @@ import { requireUser } from "@/lib/auth";
 import { fromZonedParts } from "@/lib/format";
 import { generateInviteCode, nextColorIndex } from "@/lib/invite";
 import { isValidTimezone } from "@/lib/timezones";
+import { placeFieldsFromForm } from "@/lib/places/parse";
 import { existingMembership, findTripByInviteCode } from "@/lib/trips";
 
 export interface TripFormState {
@@ -59,6 +60,9 @@ export async function createTrip(
         endDate: String(formData.get("endDate") ?? ""),
         deadlineDate: String(formData.get("deadlineDate") ?? ""),
         deadlineTime: String(formData.get("deadlineTime") ?? ""),
+        destinationPlaceId: String(formData.get("destinationPlaceId") ?? ""),
+        destinationLat: String(formData.get("destinationLat") ?? ""),
+        destinationLng: String(formData.get("destinationLng") ?? ""),
     };
 
     const parsed = TripSchema.safeParse(raw);
@@ -90,10 +94,22 @@ export async function createTrip(
         }
     }
 
+    const place = placeFieldsFromForm(formData, {
+        placeId: "destinationPlaceId",
+        lat: "destinationLat",
+        lng: "destinationLng",
+    });
+    const destinationPlace = {
+        destinationPlaceId: place.placeId,
+        destinationLat: place.lat,
+        destinationLng: place.lng,
+    };
+
     const tripId = await insertTripWithOrganizer({
         name: v.name,
         destination: v.destination,
         destinationTimezone: v.destinationTimezone,
+        ...destinationPlace,
         startDate: v.startDate || null,
         endDate: v.endDate || null,
         decisionDeadline,
@@ -114,6 +130,9 @@ async function insertTripWithOrganizer(input: {
     name: string;
     destination: string;
     destinationTimezone: string;
+    destinationPlaceId: string | null;
+    destinationLat: number | null;
+    destinationLng: number | null;
     startDate: string | null;
     endDate: string | null;
     decisionDeadline: Date | null;

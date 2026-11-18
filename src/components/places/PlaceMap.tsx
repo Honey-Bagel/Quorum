@@ -1,0 +1,235 @@
+"use client";
+
+/**
+ * Google map with labelled pins and optional geodesic lines.
+ *
+ * Only rendered when a key is configured; callers show the text list instead
+ * otherwise, and this component also reports `failed` in text if Google does
+ * not load, so a bad key or blocked script degrades to the list rather than a
+ * grey box. Everything on the map is also in a text list next to it
+ * (invariant 6): colour and position never carry meaning alone.
+ *
+ * Pins are advanced markers built from DOM nodes with `textContent`, never
+ * `innerHTML`, because labels are user-entered. Dark mode follows the OS the
+ * same way the app does, via the map's `colorScheme`.
+ */
+
+import { useEffect, useRef, useState } from "react";
+import { loadGoogleMaps, MAP_ID } from "@/lib/places/loader";
+import { greatCircleMidpoint } from "@/lib/places/geo";
+
+export interface MapPoint {
+    id: string;
+    kind: "destination" | "lodging" | "activity" | "origin";
+    label: string;
+    detail?: string;
+    lat: number;
+    lng: number;
+    href?: string | null;
+    /** CSS colour for origin pins, e.g. `var(--member-2)`. */
+    tone?: string;
+    /** Short text inside origin pins, e.g. initials. */
+    glyph?: string;
+}
+
+export interface MapLine {
+    id: string;
+    from: { lat: number; lng: number };
+    to: { lat: number; lng: number };
+    color: string;
+}
+
+const GLYPH = { destination: "★", lodging: "⌂", activity: "•", origin: "" } as const;
+const KIND_NAME = {
+    destination: "Destination",
+    lodging: "Lodging",
+    activity: "Activity",
+    origin: "Coming from",
+} as const;
+
+function pinElement(p: MapPoint): HTMLElement {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:2px;";
+
+    const dot = document.createElement("div");
+    dot.textContent = p.glyph || GLYPH[p.kind];
+    const palette =
+        p.kind === "destination"
+            ? "background:var(--primary,#3f6034);color:var(--on-primary,#fff);"
+            : p.kind === "origin"
+              ? `background:${p.tone ?? "var(--primary-tint,#e8f0e6)"};color:#26241f;`
+              : p.kind === "lodging"
+                ? "background:var(--surface,#fff);color:var(--primary,#3f6034);"
+                : "background:var(--primary-tint,#e8f0e6);color:var(--primary,#3f6034);";
+    dot.style.cssText =
+        "width:26px;height:26px;border-radius:999px;display:grid;place-items:center;" +
+        "font:600 12px var(--font-sans,sans-serif);border:2px solid var(--primary,#3f6034);" +
+        "box-shadow:0 1px 3px rgba(0,0,0,.35);" +
+        palette;
+    wrap.appendChild(dot);
+
+    if (p.kind === "destination" || p.kind === "origin") {
+        const label = document.createElement("div");
+        label.textContent = p.label;
+        label.style.cssText =
+            "padding:1px 6px;border-radius:4px;white-space:nowrap;max-width:140px;overflow:hidden;" +
+            "text-overflow:ellipsis;font:600 12px var(--font-sans,sans-serif);" +
+            "background:var(--surface,#fff);color:var(--text,#26241f);" +
+            "border:1px solid var(--border-strong,#d8d3c7);";
+        wrap.appendChild(label);
+    }
+    return wrap;
+}
+
+function infoContent(p: MapPoint): HTMLElement {
+    const box = document.createElement("div");
+    box.style.cssText = "font:14px var(--font-sans,sans-serif);color:#26241f;max-width:220px;";
+
+    const kind = document.createElement("div");
+    kind.textContent = KIND_NAME[p.kind];
+    kind.style.cssText = "font-size:12px;color:#6e6a60;";
+    box.appendChild(kind);
+
+    const title = document.createElement("div");
+    title.textContent = p.label;
+    title.style.cssText = "font-weight:600;";
+    box.appendChild(title);
+
+    if (p.detail) {
+        const detail = document.createElement("div");
+        detail.textContent = p.detail;
+        detail.style.cssText = "font-size:13px;color:#6e6a60;";
+        box.appendChild(detail);
+    }
+    if (p.href) {
+        const link = document.createElement("a");
+        link.href = p.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open in Maps";
+        link.style.cssText = "display:inline-block;margin-top:4px;color:#3f6034;font-weight:600;";
+        box.appendChild(link);
+    }
+    return box;
+}
+
+export function PlaceMap({
+    points,
+    lines = [],
+    label,
+}: {
+    points: MapPoint[];
+    lines?: MapLine[];
+    /** Accessible name for the map region. */
+    label: string;
+}) {
+    const container = useRef<HTMLDivElement>(null);
+    const map = useRef<google.maps.Map | null>(null);
+    const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+
+    useEffect(() => {
+        let cancelled = false;
+        const cleanups: Array<() => void> = [];
+
+        (async () => {
+            try {
+                await loadGoogleMaps();
+                const [{ Map, InfoWindow, Polyline }, { LatLngBounds }, { AdvancedMarkerElement }] =
+                    await Promise.all([
+                        google.maps.importLibrary("maps") as Promise<google.maps.MapsLibrary>,
+                        google.maps.importLibrary("core") as Promise<google.maps.CoreLibrary>,
+                        google.maps.importLibrary("marker") as Promise<google.maps.MarkerLibrary>,
+                    ]);
+                if (cancelled || !container.current) return;
+
+                const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+                map.current ??= new Map(container.current, {
+                    mapId: MAP_ID,
+                    colorScheme: (dark ? "DARK" : "LIGHT") as google.maps.ColorScheme,
+                    center: { lat: 20, lng: 0 },
+                    zoom: 2,
+                    gestureHandling: "cooperative",
+                    mapTypeControl: false,
+                    streetViewControl: false,
+                    fullscreenControl: true,
+                });
+                const instance = map.current;
+                const info = new InfoWindow();
+                cleanups.push(() => info.close());
+
+                const bounds = new LatLngBounds();
+
+                for (const p of points) {
+                    const marker = new AdvancedMarkerElement({
+                        map: instance,
+                        position: { lat: p.lat, lng: p.lng },
+                        content: pinElement(p),
+                        title: `${KIND_NAME[p.kind]}: ${p.label}`,
+                        gmpClickable: true,
+                    });
+                    marker.addListener("click", () => {
+                        info.setContent(infoContent(p));
+                        info.open({ map: instance, anchor: marker });
+                    });
+                    cleanups.push(() => {
+                        marker.map = null;
+                    });
+                    bounds.extend({ lat: p.lat, lng: p.lng });
+                }
+
+                for (const l of lines) {
+                    const line = new Polyline({
+                        map: instance,
+                        path: [l.from, l.to],
+                        geodesic: true,
+                        strokeColor: l.color,
+                        strokeOpacity: 0.85,
+                        strokeWeight: 3,
+                    });
+                    cleanups.push(() => line.setMap(null));
+                    bounds.extend(l.from);
+                    bounds.extend(l.to);
+                    // A long geodesic bulges past its endpoints; fit its middle too.
+                    bounds.extend(greatCircleMidpoint(l.from, l.to));
+                }
+
+                if (points.length === 1 && lines.length === 0) {
+                    instance.setCenter({ lat: points[0].lat, lng: points[0].lng });
+                    instance.setZoom(12);
+                } else if (!bounds.isEmpty()) {
+                    instance.fitBounds(bounds, 56);
+                    // Two close pins would otherwise zoom to street level.
+                    const once = instance.addListener("idle", () => {
+                        once.remove();
+                        if ((instance.getZoom() ?? 0) > 14) instance.setZoom(14);
+                    });
+                }
+
+                setStatus("ready");
+            } catch {
+                if (!cancelled) setStatus("failed");
+            }
+        })();
+
+        return () => {
+            cancelled = true;
+            for (const c of cleanups) c();
+        };
+    }, [points, lines]);
+
+    return (
+        <div>
+            <div
+                ref={container}
+                role="region"
+                aria-label={label}
+                className="h-[320px] sm:h-[420px] w-full rounded-lg border border-[var(--border)] bg-[var(--track)]"
+            />
+            {status === "failed" && (
+                <p role="status" className="q-caption mt-2">
+                    The map could not load. The list has the same places.
+                </p>
+            )}
+        </div>
+    );
+}
