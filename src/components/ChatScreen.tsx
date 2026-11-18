@@ -476,6 +476,12 @@ const SYSTEM_META: Record<
         href: (t) => `/trips/${t}`,
         action: "Open the trip",
     },
+    dates_set: {
+        icon: CalendarCheck,
+        title: "Trip dates set",
+        href: (t) => `/trips/${t}/dates`,
+        action: "See the poll",
+    },
 };
 
 /**

@@ -18,6 +18,8 @@ import {
     type JourneyRow,
     type SegmentRow,
 } from "@/lib/journeys";
+import { listLodging, lodgingCentsByMember } from "@/lib/lodging";
+import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
 import { dateTime, inZone, zoneAbbrev } from "@/lib/format";
 import { timezoneOptions } from "@/lib/timezones";
 import { JourneyList, type JourneyView, type LegView } from "@/components/JourneyList";
@@ -37,16 +39,43 @@ export default async function JourneysPage({
 }) {
     const { tripId } = await params;
 
-    const [{ membership, journeys }, [trip]] = await Promise.all([
+    const [
+        { membership, journeys },
+        [trip],
+        { rows: lodgingRows },
+        { rows: expenseRows, roster },
+    ] = await Promise.all([
         listJourneys(tripId),
         db
             .select({
                 destinationTimezone: trips.destinationTimezone,
                 destination: trips.destination,
+                currency: trips.currency,
             })
             .from(trips)
             .where(eq(trips.id, tripId)),
+        listLodging(tripId),
+        listExpenses(tripId),
     ]);
+
+    // Plain values for the what-if preview, built from the same rows the
+    // Balance page reads so the preview and the real numbers cannot disagree.
+    const lodgingCents = lodgingCentsByMember(lodgingRows);
+    const whatIf = {
+        currency: trip.currency,
+        expenses: toBurdenExpenses(expenseRows, roster),
+        members: journeys.map((j) => ({
+            memberId: j.membershipId,
+            name: j.displayName,
+            arrivalMs: j.arrival?.datetimeUtc.getTime() ?? null,
+            departureMs: j.departure?.datetimeUtc.getTime() ?? null,
+            arrivalCostCents: j.arrival?.costCents ?? null,
+            departureCostCents: j.departure?.costCents ?? null,
+            arrivalSegmentId: j.arrival?.id ?? null,
+            departureSegmentId: j.departure?.id ?? null,
+            lodgingCents: lodgingCents[j.membershipId] ?? 0,
+        })),
+    };
 
     const zone = trip.destinationTimezone;
 
@@ -82,6 +111,7 @@ export default async function JourneysPage({
                 timezones={timezoneOptions()}
                 defaultTimezone={zone}
                 viewerMembershipId={membership.id}
+                whatIf={whatIf}
             />
 
             {timeline && (

@@ -20,6 +20,7 @@ export function PageLabel({ tripId }: { tripId: string }) {
     // links rather than tabs, so neither has a nav entry to read a label from.
     if (segment === "invite") return <>Invite</>;
     if (segment === "settings") return <>Settings</>;
+    if (segment === "dates") return <>Dates</>;
 
     const item = TRIP_NAV.find((n) => n.segment === segment) ?? TRIP_NAV[0];
     return <>{item.label}</>;

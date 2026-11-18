@@ -35,6 +35,7 @@ import { TripStats } from "@/components/TripStats";
 import { CostPerPersonCard } from "@/components/CostPerPersonCard";
 import { UpcomingCard } from "@/components/UpcomingCard";
 import { StandingShrinkBanner } from "@/components/StandingShrinkBanner";
+import { PickDatesCard } from "@/components/PickDatesCard";
 
 export default async function TripOverviewPage({
     params,
@@ -181,6 +182,8 @@ export default async function TripOverviewPage({
                     </Link>
                 </div>
             </div>
+
+            {!trip.startDate && <PickDatesCard tripId={trip.id} />}
 
             {/* ===== Standing shrink warning ===== */}
             {shrink && (

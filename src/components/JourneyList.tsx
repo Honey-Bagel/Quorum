@@ -31,6 +31,7 @@ import {
     type SegmentDraft,
 } from "@/components/SegmentDialog";
 import { deleteSegment, type DeleteSegmentState } from "@/app/trips/[tripId]/journeys/actions";
+import type { WhatIfData } from "@/components/WhatIfPreview";
 import { money } from "@/lib/format";
 
 /** Shape the server page hands down; times pre-formatted in the trip zone. */
@@ -87,7 +88,9 @@ export function JourneyList({
     timezones,
     defaultTimezone,
     viewerMembershipId,
+    whatIf,
 }: {
+    whatIf?: WhatIfData;
     tripId: string;
     journeys: JourneyView[];
     members: MemberOption[];
@@ -111,6 +114,7 @@ export function JourneyList({
         mode: "manual" | "paste";
         draft: SegmentDraft;
         key: number;
+        previewOnly?: boolean;
     }>(() => ({
         open: false,
         mode: "manual",
@@ -179,6 +183,17 @@ export function JourneyList({
         }));
     }
 
+    function openTry() {
+        setShrink(null);
+        setDialog((d) => ({
+            open: true,
+            mode: "manual",
+            draft: emptyDraft(viewerMembershipId, defaultTimezone),
+            key: d.key + 1,
+            previewOnly: true,
+        }));
+    }
+
     function openEdit(leg: LegView) {
         setShrink(null);
         setDialog((d) => ({
@@ -196,7 +211,12 @@ export function JourneyList({
                     <h1 className="q-page-title">Journeys</h1>
                     <p className="q-caption mt-1.5">Every arrival and departure, in local time</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                    {whatIf && (
+                        <button type="button" className="q-btn q-btn-secondary" onClick={openTry}>
+                            <Plane size={20} strokeWidth={1.75} aria-hidden="true" /> Try a flight
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="q-btn q-btn-secondary"
@@ -376,6 +396,9 @@ export function JourneyList({
                 timezones={timezones}
                 onClose={() => setDialog((d) => ({ ...d, open: false }))}
                 onSaved={(info) => setShrink(info ?? null)}
+                whatIf={whatIf}
+                viewerMembershipId={viewerMembershipId}
+                previewOnly={dialog.previewOnly}
             />
         </>
     );
