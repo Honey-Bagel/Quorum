@@ -24,6 +24,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { memberships, segmentChanges, segments } from "@/db/schema";
 import { writeSystemCard } from "@/lib/messages";
+import { notifyTrip } from "@/lib/notify";
 import { requireMembership } from "@/lib/auth";
 import { parseDollarsToCents } from "@/lib/money";
 import { extractConfirmation, ExtractionError, toUtcInstant } from "@/lib/extract";
@@ -284,13 +285,20 @@ async function recordWindowChange(entry: {
     // news nobody needs a card about, and rounding noise under a tenth of an
     // hour is not an event.
     if (entry.afterHours < entry.beforeHours - 0.1) {
-        await writeSystemCard({
+        const wrote = await writeSystemCard({
             tripId: entry.tripId,
             kind: "overlap_shrink",
             body:
                 `The everyone-here window went from ${entry.beforeHours}h to ` +
                 `${entry.afterHours}h after a journey change.`,
         });
+        if (wrote) {
+            notifyTrip(entry.tripId, {
+                type: "overlap_shrink",
+                beforeHours: entry.beforeHours,
+                afterHours: entry.afterHours,
+            });
+        }
     }
 }
 

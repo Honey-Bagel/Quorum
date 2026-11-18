@@ -25,6 +25,10 @@ import { inZone } from "@/lib/format";
 import { timezoneOptions } from "@/lib/timezones";
 import { inviteUrl } from "@/lib/invite";
 import { SettingsScreen } from "@/components/SettingsScreen";
+import { DiscordSection } from "@/components/DiscordSection";
+import { CalendarFeedSection } from "@/components/CalendarFeedSection";
+import { maskWebhookUrl, storedWebhook } from "@/lib/discord";
+import { calendarFeedUrls } from "@/lib/calendar-token";
 
 export const metadata = { title: "Trip settings" };
 
@@ -51,8 +55,27 @@ export default async function TripSettingsPage({
           )
         : {};
 
+    // The webhook is a secret: only the organizer's page ever reads it, and
+    // only its masked form reaches the browser.
+    const webhook = viewerIsOrganizer ? storedWebhook(trip.discordWebhookUrl) : null;
+
     return (
         <SettingsScreen
+            integrations={
+                <>
+                    {webhook && (
+                        <DiscordSection
+                            tripId={trip.id}
+                            masked={webhook.url ? maskWebhookUrl(webhook.url) : null}
+                            invalid={webhook.invalid}
+                        />
+                    )}
+                    <CalendarFeedSection
+                        tripId={trip.id}
+                        urls={trip.calendarToken ? calendarFeedUrls(trip.calendarToken) : null}
+                    />
+                </>
+            }
             tripId={trip.id}
             viewerIsOrganizer={viewerIsOrganizer}
             viewerMembershipId={membership.id}

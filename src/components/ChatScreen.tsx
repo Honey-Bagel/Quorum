@@ -12,12 +12,11 @@
  * panels are siblings, and it owns the poll because the thread is the thing
  * being refreshed.
  *
- * POLLING, NOT REALTIME. Design doc § 5 puts real-time collaboration out of
- * scope and invariant 7 forbids browser-side `supabase.from(...)`, which rules
- * out Supabase Realtime for data. This calls `router.refresh()` on an
- * interval, which re-runs the server component and its membership guard —
- * strictly better than a client subscription for access control, and a
- * deliberate ceiling rather than an unfinished feature.
+ * REALTIME AS A SIGNAL ONLY. Invariant 7 forbids browser-side
+ * `supabase.from(...)`, so nothing is read over the socket. The server
+ * broadcasts a content-free "changed" event per trip; `useChatRealtime`
+ * answers it with a debounced `router.refresh()`, which re-runs the server
+ * component and its membership guard. Falls back to 60s polling.
  *
  * Invariant 6: a system card is marked by its icon, its heading and its
  * placement, not by colour. Presence in the rail is text with the dot as a
@@ -35,7 +34,7 @@
 
 import { useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useChatRealtime } from "@/components/useChatRealtime";
 import {
     AtSign,
     Calendar,
@@ -63,7 +62,6 @@ import {
 } from "@/lib/mentions";
 
 /** How often the thread re-reads. Polling, by design — see the note above. */
-const POLL_MS = 15_000;
 
 export interface ChatMessageView {
     id: string;
@@ -105,8 +103,11 @@ export function ChatScreen({
     olderThan,
     todayKey,
     members,
+    realtimeTopic,
 }: {
     tripId: string;
+    /** Opaque broadcast channel name for this trip; carries no data. */
+    realtimeTopic: string;
     messages: ChatMessageView[];
     hasMore: boolean;
     olderThan: string | null;
@@ -114,15 +115,11 @@ export function ChatScreen({
     members: ChatMemberView[];
 }) {
     const [tab, setTab] = useState<Tab>("thread");
-    const router = useRouter();
 
-    // The poll. `router.refresh()` re-runs the server component, which re-runs
-    // `requireMembership` — so access is re-checked on every refresh rather
-    // than trusted from the first render.
-    useEffect(() => {
-        const id = setInterval(() => router.refresh(), POLL_MS);
-        return () => clearInterval(id);
-    }, [router]);
+    // Realtime signal, with a 60s poll as the fallback. Either way the thread
+    // is refreshed through `router.refresh()`, which re-runs the server
+    // component and `requireMembership`, so access is re-checked every time.
+    useChatRealtime(realtimeTopic);
 
     return (
         <div className="flex flex-col gap-4">

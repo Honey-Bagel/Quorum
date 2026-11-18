@@ -29,9 +29,8 @@
 
 import { and, isNotNull, lt } from "drizzle-orm";
 import { db } from "@/db";
-import { memberships, trips, users } from "@/db/schema";
-import { eq } from "drizzle-orm";
-import { deadlineMessage, sendEmail } from "@/lib/email";
+import { trips } from "@/db/schema";
+import { notifyTrip } from "@/lib/notify";
 import { quorumIsMet } from "@/lib/commitment";
 import { writeSystemCard } from "@/lib/messages";
 import { deadlineStatus } from "@/lib/format";
@@ -82,7 +81,7 @@ export async function GET(request: Request) {
             ),
         );
 
-    const results: { tripId: string; state: string; emailed: boolean }[] = [];
+    const results: { tripId: string; state: string; notified: boolean }[] = [];
 
     for (const trip of candidates) {
         if (!trip.decisionDeadline) continue;
@@ -112,42 +111,24 @@ export async function GET(request: Request) {
                   : "The decision deadline is here and quorum is not met yet. A pledge counts toward everyone else's threshold.";
 
         // Best-effort and de-duplicated: a daily schedule, or a Vercel retry,
-        // emits at most one card per trip per day.
-        await writeSystemCard({
+        // emits at most one card per trip per day. Email and Discord go out
+        // only when this run actually wrote the card, so a retried or manual
+        // run does not re-notify everyone.
+        const wrote = await writeSystemCard({
             tripId: trip.id,
             kind: "deadline",
             body,
             dedupeWithinMs: 20 * 60 * 60 * 1000,
         });
 
-        // Email, which no-ops with a readable log while RESEND_API_KEY is
-        // blank (PLAN.md decision 2) and starts working the moment it is set.
-        let emailed = false;
-        try {
-            const recipients = await db
-                .select({ email: users.email })
-                .from(memberships)
-                .innerJoin(users, eq(users.id, memberships.userId))
-                .where(eq(memberships.tripId, trip.id));
-
-            const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-
-            const result = await sendEmail(
-                deadlineMessage({
-                    tripName: trip.name,
-                    daysLeft: status.state === "passed" ? 0 : status.days,
-                    quorumMet: met,
-                    tripUrl: `${base}/trips/${trip.id}`,
-                    recipients: recipients.map((r) => r.email).filter(Boolean),
-                }),
-            );
-
-            emailed = result.sent;
-        } catch (err) {
-            console.error(`[cron] could not send the deadline notice for ${trip.id}`, err);
+        if (wrote) {
+            notifyTrip(trip.id, {
+                type: "deadline",
+                daysLeft: status.state === "passed" ? 0 : status.days,
+                quorumMet: met,
+            });
         }
-
-        results.push({ tripId: trip.id, state: status.state, emailed });
+        results.push({ tripId: trip.id, state: status.state, notified: wrote });
     }
 
     return Response.json({

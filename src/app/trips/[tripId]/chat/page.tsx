@@ -18,6 +18,7 @@
  */
 
 import { listMessages } from "@/lib/messages";
+import { chatTopic } from "@/lib/realtime";
 import { getTripContext } from "@/lib/trips";
 import { inZone, relativeOrTime } from "@/lib/format";
 import { ChatScreen, type ChatMessageView } from "@/components/ChatScreen";
@@ -78,6 +79,7 @@ export default async function ChatPage({
     return (
         <ChatScreen
             tripId={tripId}
+            realtimeTopic={chatTopic(tripId)}
             messages={views}
             hasMore={result.hasMore}
             olderThan={result.olderThan?.toISOString() ?? null}

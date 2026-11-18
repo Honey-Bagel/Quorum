@@ -15,6 +15,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { memberships, trips } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { notifyTrip } from "@/lib/notify";
 import { fromZonedParts } from "@/lib/format";
 import { generateInviteCode, nextColorIndex } from "@/lib/invite";
 import { isValidTimezone } from "@/lib/timezones";
@@ -186,6 +187,11 @@ export async function joinTrip(_prev: JoinState, formData: FormData): Promise<Jo
             userId: user.id,
             role: "member",
             colorIndex: nextColorIndex(taken.map((t) => t.colorIndex)),
+        });
+        notifyTrip(trip.id, {
+            type: "member_joined",
+            userId: user.id,
+            displayName: user.displayName,
         });
     } catch (error) {
         // Two devices accepting the same invite at once: the unique index on

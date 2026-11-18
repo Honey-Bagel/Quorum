@@ -24,7 +24,15 @@ export * from "./timeline";
  */
 export async function listJourneys(tripId: string) {
     const { user, membership } = await requireMembership(tripId);
+    return { user, membership, journeys: await loadJourneysUnchecked(tripId) };
+}
 
+/**
+ * The same read with no session check. Only for a caller that has already
+ * authorised the trip some other way — the calendar feed, whose capability is
+ * its token. Everything else uses `listJourneys`.
+ */
+export async function loadJourneysUnchecked(tripId: string) {
     const rows = await db
         .select({
             membershipId: memberships.id,
@@ -102,5 +110,5 @@ export async function listJourneys(tripId: string) {
         entry.missingCost = hasSegment && costs.length === 0;
     }
 
-    return { user, membership, journeys: [...byMember.values()] };
+    return [...byMember.values()];
 }

@@ -140,3 +140,18 @@ export function matchMembers<T extends MentionMember>(members: T[], query: strin
         return name.startsWith(q) || name.split(/\s+/).some((w) => w.startsWith(q));
     });
 }
+
+/**
+ * The members a message body mentions, each once.
+ *
+ * Same parser the thread renders with, so what is highlighted on screen and
+ * what triggers a notification cannot disagree.
+ */
+export function mentionedMembers<T extends MentionMember>(body: string, members: T[]): T[] {
+    const names = new Set(
+        splitMentions(body, mentionHandles(members)).flatMap((p) =>
+            p.kind === "mention" ? [p.displayName] : [],
+        ),
+    );
+    return members.filter((m) => names.has(m.displayName));
+}
