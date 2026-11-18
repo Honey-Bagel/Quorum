@@ -22,11 +22,12 @@
  * Invariant 7: queried server-side through Drizzle.
  */
 
-import { and, desc, eq, gt, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { activities, activityRsvps, memberships, messages, trips, users } from "@/db/schema";
 import { requireMembership } from "./auth";
 import { inZone } from "./format";
+import { broadcastChatChanged } from "./realtime";
 
 /** The system kinds the app emits. Mirrors the strings in the schema comment. */
 export type SystemKind = "quorum_met" | "overlap_shrink" | "deadline" | "dates_set";
@@ -263,9 +264,13 @@ export async function messageCount(tripId: string): Promise<number> {
  *
  * ALWAYS best-effort, in the same shape `segment_changes` uses: the caller's
  * real write — the pledge, the segment edit — has already committed and is the
- * user's actual intent. A failed card must not fail their action. Every caller
- * is therefore expected to ignore the return value, and this function never
- * throws.
+ * user's actual intent. A failed card must not fail their action, so this
+ * function never throws.
+ *
+ * Returns true only when THIS call wrote the card. Callers send email and
+ * Discord only on true: a de-duplicated or failed write means the event was
+ * already announced (retried cron, two simultaneous pledges) or nothing was
+ * recorded, and a second announcement would be a duplicate notification.
  *
  * `dedupeWithinMs` guards the case that actually happens: two members pledging
  * seconds apart, each transition re-solving and both deciding quorum just
@@ -279,35 +284,52 @@ export async function writeSystemCard(args: {
     refId?: string;
     /** Suppress an identical card emitted within this many ms. Default 1 min. */
     dedupeWithinMs?: number;
-}): Promise<void> {
+}): Promise<boolean> {
     try {
         const window = args.dedupeWithinMs ?? 60_000;
         const since = new Date(Date.now() - window);
 
-        const [recent] = await db
-            .select({ id: messages.id })
-            .from(messages)
-            .where(
-                and(
-                    eq(messages.tripId, args.tripId),
-                    eq(messages.systemKind, args.kind),
-                    gt(messages.createdAt, since),
-                ),
-            )
-            .limit(1);
+        // The check and the insert run under a per-(trip, kind) advisory lock.
+        // Without it two simultaneous callers both see "no recent card" and
+        // both write one — and both would then announce. The lock makes the
+        // second wait, find the first's card, and report false.
+        const wrote = await db.transaction(async (tx) => {
+            await tx.execute(
+                sql`select pg_advisory_xact_lock(hashtext(${`card:${args.tripId}:${args.kind}`}))`,
+            );
 
-        if (recent) return;
+            const [recent] = await tx
+                .select({ id: messages.id })
+                .from(messages)
+                .where(
+                    and(
+                        eq(messages.tripId, args.tripId),
+                        eq(messages.systemKind, args.kind),
+                        gt(messages.createdAt, since),
+                    ),
+                )
+                .limit(1);
 
-        await db.insert(messages).values({
-            tripId: args.tripId,
-            authorId: null,
-            systemKind: args.kind,
-            body: args.body,
-            refType: args.refType ?? null,
-            refId: args.refId ?? null,
+            if (recent) return false;
+
+            await tx.insert(messages).values({
+                tripId: args.tripId,
+                authorId: null,
+                systemKind: args.kind,
+                body: args.body,
+                refType: args.refType ?? null,
+                refId: args.refId ?? null,
+            });
+            return true;
         });
+
+        if (!wrote) return false;
+
+        await broadcastChatChanged(args.tripId);
+        return true;
     } catch (err) {
         // Deliberately swallowed. See the note above.
         console.error(`[chat] could not write the ${args.kind} system card`, err);
+        return false;
     }
 }

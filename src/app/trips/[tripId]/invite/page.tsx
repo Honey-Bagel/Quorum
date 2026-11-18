@@ -9,6 +9,7 @@ import { getTripContext } from "@/lib/trips";
 import { inviteUrl } from "@/lib/invite";
 import { InviteLink } from "@/components/InviteLink";
 import { Avatar } from "@/components/Avatar";
+import { InviteByEmail } from "@/components/InviteByEmail";
 
 export const metadata = { title: "Invite people" };
 
@@ -30,6 +31,11 @@ export default async function InvitePage({
             <section className="q-card p-5">
                 <h2 className="q-card-title mb-3">Invite link</h2>
                 <InviteLink url={inviteUrl(trip.inviteCode)} />
+            </section>
+
+            <section className="q-card p-5 mt-5">
+                <h2 className="q-card-title mb-3">Invite by email</h2>
+                <InviteByEmail tripId={tripId} />
             </section>
 
             <section className="q-card p-5 mt-5">

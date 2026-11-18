@@ -36,8 +36,9 @@ import { z } from "zod";
 import { db } from "@/db";
 import { activities, activityRsvps, expenses } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
+import { notifyTrip } from "@/lib/notify";
 import { activityInTrip, syncActivityExpense } from "@/lib/activities";
-import { addCalendarDays, fromZonedParts } from "@/lib/format";
+import { addCalendarDays, fromZonedParts, inZone } from "@/lib/format";
 import { parseDollarsToCents } from "@/lib/money";
 import { trips } from "@/db/schema";
 
@@ -347,6 +348,24 @@ export async function setActivityStatus(
         // Confirming adds the expense; un-confirming or cancelling removes it.
         await syncActivityExpense(tx, tripId, activityId);
     });
+
+    // Only the moment it becomes confirmed, not a re-save of a confirmed one.
+    if (parsedStatus.data === "confirmed" && activity.status !== "confirmed") {
+        const [row] = await db
+            .select({
+                startsAtUtc: activities.startsAtUtc,
+                zone: trips.destinationTimezone,
+            })
+            .from(activities)
+            .innerJoin(trips, eq(trips.id, activities.tripId))
+            .where(eq(activities.id, activityId));
+
+        notifyTrip(tripId, {
+            type: "activity_confirmed",
+            title: activity.title,
+            when: row?.startsAtUtc ? inZone(row.startsAtUtc, row.zone, "EEE d MMM, h:mmaaa") : null,
+        });
+    }
 
     revalidateActivityPaths(tripId);
     return { ok: true };

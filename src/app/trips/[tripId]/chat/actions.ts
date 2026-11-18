@@ -16,9 +16,15 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { messages } from "@/db/schema";
+import { memberships, messages, users } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
 import { activityInTrip } from "@/lib/activities";
+import { mentionedMembers } from "@/lib/mentions";
+import { excerptOf } from "@/lib/notify-events";
+import { notifyTrip } from "@/lib/notify";
+import { broadcastChatChanged } from "@/lib/realtime";
+import { MINUTE, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { after } from "next/server";
 
 export interface MessageFormState {
     error?: string;
@@ -61,6 +67,11 @@ export async function sendMessage(
 
     const v = parsed.data;
 
+    // 30 a minute per person: a runaway client or a pasted loop should not
+    // flood the thread (or fan out mention emails).
+    const limit = await rateLimit(`chat:${user.id}`, { limit: 30, windowMs: MINUTE });
+    if (!limit.ok) return { error: rateLimitMessage(limit), draft: raw.body };
+
     // A reference is only stored once the target is confirmed to be on this
     // trip. Otherwise the thread would render an inline card for something the
     // reader cannot open — or, worse, name an activity from a trip they are
@@ -84,6 +95,34 @@ export async function sendMessage(
         refType,
         refId,
     });
+
+    // Content-free signal so other open threads refresh; best-effort.
+    after(() => broadcastChatChanged(tripId));
+
+    // @mentions: resolved against the roster with the same parser the thread
+    // renders with. Only runs when the body contains an "@".
+    if (v.body.includes("@")) {
+        const roster = await db
+            .select({ userId: users.id, displayName: users.displayName })
+            .from(memberships)
+            .innerJoin(users, eq(users.id, memberships.userId))
+            .where(eq(memberships.tripId, tripId));
+
+        const mentioned = mentionedMembers(
+            v.body,
+            roster.map((m) => ({ ...m, isViewer: m.userId === user.id })),
+        );
+
+        if (mentioned.length > 0) {
+            notifyTrip(tripId, {
+                type: "mention",
+                authorUserId: user.id,
+                authorName: user.displayName,
+                mentionedUserIds: mentioned.map((m) => m.userId),
+                excerpt: excerptOf(v.body),
+            });
+        }
+    }
 
     revalidatePath(`/trips/${tripId}/chat`);
     return { ok: true };
@@ -122,6 +161,7 @@ export async function deleteMessage(
     if (row.authorId !== user.id) return { error: "You can only delete your own messages." };
 
     await db.delete(messages).where(eq(messages.id, messageId));
+    after(() => broadcastChatChanged(tripId));
 
     revalidatePath(`/trips/${tripId}/chat`);
     return { ok: true };

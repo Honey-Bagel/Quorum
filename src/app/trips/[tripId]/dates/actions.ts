@@ -20,6 +20,7 @@ import { datePollOptions, datePollVotes, trips } from "@/db/schema";
 import { requireMembership, requireOrganizer } from "@/lib/auth";
 import { calendarDayLabel } from "@/lib/format";
 import { writeSystemCard } from "@/lib/messages";
+import { notifyTrip } from "@/lib/notify";
 import { isPollVote, lockedOptionId, validateRange } from "@/lib/date-poll";
 
 export interface PollFormState {
@@ -165,11 +166,21 @@ export async function lockDates(
         .from(datePollVotes)
         .where(eq(datePollVotes.optionId, option.id));
 
-    await writeSystemCard({
+    const written = await writeSystemCard({
         tripId,
         kind: "dates_set",
         body: `Trip dates set: ${range}. ${total} ${total === 1 ? "vote" : "votes"} were cast for this option.`,
     });
+
+    // Email + Discord only when the card was actually written, so a double
+    // submit cannot announce the same dates twice.
+    if (written) {
+        notifyTrip(tripId, {
+            type: "dates_set",
+            startDate: option.startDate,
+            endDate: option.endDate,
+        });
+    }
 
     refresh(tripId);
     return { ok: true };

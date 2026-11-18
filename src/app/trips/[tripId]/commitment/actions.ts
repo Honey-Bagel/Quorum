@@ -32,11 +32,11 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { memberships, pledges, trips, users } from "@/db/schema";
+import { memberships, pledges } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
 import { listPledges, quorumIsMet, toQuorumMembers } from "@/lib/commitment";
 import { buildQuorumModel, maxThreshold } from "@/lib/quorum";
-import { quorumMetMessage, sendEmail } from "@/lib/email";
+import { notifyTrip } from "@/lib/notify";
 import { writeSystemCard } from "@/lib/messages";
 
 export interface PledgeFormState {
@@ -242,7 +242,7 @@ async function announceIfQuorumMet(tripId: string, wasMet: boolean): Promise<boo
     // crosses the same privacy boundary the screen does (design doc § 4).
     const met = await quorumSummary(tripId);
 
-    await writeSystemCard({
+    const wrote = await writeSystemCard({
         tripId,
         kind: "quorum_met",
         body:
@@ -250,33 +250,11 @@ async function announceIfQuorumMet(tripId: string, wasMet: boolean): Promise<boo
             "and every pledge in that group is satisfied. Time to book.",
     });
 
-    // Email, which is a no-op until RESEND_API_KEY is set and says so in the
-    // log rather than throwing (PLAN.md decision 2).
-    try {
-        const [trip] = await db
-            .select({ name: trips.name })
-            .from(trips)
-            .where(eq(trips.id, tripId));
-
-        const recipients = await db
-            .select({ email: users.email })
-            .from(memberships)
-            .innerJoin(users, eq(users.id, memberships.userId))
-            .where(eq(memberships.tripId, tripId));
-
-        const base = process.env.NEXT_PUBLIC_APP_URL ?? "";
-
-        await sendEmail(
-            quorumMetMessage({
-                tripName: trip?.name ?? "Your trip",
-                setSize: met.setSize,
-                tripUrl: `${base}/trips/${tripId}`,
-                recipients: recipients.map((r) => r.email).filter(Boolean),
-            }),
-        );
-    } catch (err) {
-        console.error("[quorum] could not send the quorum-met notice", err);
-    }
+    // Email and Discord only when THIS call wrote the card. A de-duplicated
+    // card means a simultaneous pledge already announced it. Recipients skip
+    // members who are "out" and honour notify_trip_updates; no names, no
+    // thresholds (see `notify-events.ts`).
+    if (wrote) notifyTrip(tripId, { type: "quorum_met", setSize: met.setSize });
 
     return true;
 }

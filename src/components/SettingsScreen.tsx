@@ -51,7 +51,10 @@ export function SettingsScreen({
     inviteLink,
     timezones,
     members,
+    integrations,
 }: {
+    /** Self-contained sections (Discord, calendar feed) rendered by the page. */
+    integrations?: React.ReactNode;
     tripId: string;
     viewerIsOrganizer: boolean;
     viewerMembershipId: string;
@@ -93,6 +96,8 @@ export function SettingsScreen({
             ) : (
                 <ReadOnlyDetails trip={trip} />
             )}
+
+            {integrations}
 
             <LeaveSection tripId={tripId} viewerIsOrganizer={viewerIsOrganizer} soloMember={members.length === 1} />
         </div>
