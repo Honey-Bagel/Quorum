@@ -8,6 +8,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CircleAlert } from "lucide-react";
 import { getSessionUser } from "@/lib/auth";
+import { safeNext } from "@/lib/safe-next";
 import { Wordmark } from "@/components/BrandMark";
 import { SignInForm } from "./SignInForm";
 
@@ -20,7 +21,7 @@ export default async function SignInPage({
 }) {
     const { next, error } = await searchParams;
 
-    if (await getSessionUser()) redirect(next && next.startsWith("/") ? next : "/trips");
+    if (await getSessionUser()) redirect(safeNext(next));
 
     return (
         <div className="q-card p-7">
@@ -49,6 +50,17 @@ export default async function SignInPage({
                 <Link href="/" className="underline hover:text-[var(--text)]">
                     What is Quorum?
                 </Link>
+            </p>
+            <p className="q-caption mt-2">
+                By signing in you agree to the{" "}
+                <Link href="/terms" className="underline hover:text-[var(--text)]">
+                    Terms
+                </Link>{" "}
+                and{" "}
+                <Link href="/privacy" className="underline hover:text-[var(--text)]">
+                    Privacy Policy
+                </Link>
+                .
             </p>
         </div>
     );

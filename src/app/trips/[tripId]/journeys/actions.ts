@@ -22,7 +22,9 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { memberships, segmentChanges, segments } from "@/db/schema";
+import { memberships, segmentChanges, segments, trips } from "@/db/schema";
+import { DAY, HOUR, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { track } from "@/lib/analytics";
 import { writeSystemCard } from "@/lib/messages";
 import { requireMembership } from "@/lib/auth";
 import { parseDollarsToCents } from "@/lib/money";
@@ -316,14 +318,32 @@ export async function parseConfirmation(
     _prev: ParseState,
     formData: FormData,
 ): Promise<ParseState> {
-    await requireMembership(tripId);
+    const { user } = await requireMembership(tripId);
 
     const sourceText = String(formData.get("sourceText") ?? "");
 
+    const hourly = await rateLimit(`parse:${user.id}`, { limit: 20, windowMs: HOUR });
+    if (!hourly.ok) return { error: rateLimitMessage(hourly), sourceText };
+    const daily = await rateLimit(`parse-day:${user.id}`, { limit: 100, windowMs: DAY });
+    if (!daily.ok) return { error: rateLimitMessage(daily), sourceText };
+
+    const [trip] = await db
+        .select({
+            destination: trips.destination,
+            destinationTimezone: trips.destinationTimezone,
+            startDate: trips.startDate,
+            endDate: trips.endDate,
+        })
+        .from(trips)
+        .where(eq(trips.id, tripId))
+        .limit(1);
+
     try {
-        const result = await extractConfirmation(sourceText);
+        const result = await extractConfirmation(sourceText, trip);
+        track(user.id, "confirmation_parsed", { success: true, segments: result.segments.length });
         return { result, sourceText };
     } catch (error) {
+        track(user.id, "confirmation_parsed", { success: false });
         if (error instanceof ExtractionError) return { error: error.message, sourceText };
 
         // An API outage or a missing key should read as "type it in yourself",
