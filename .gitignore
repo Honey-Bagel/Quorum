@@ -44,3 +44,6 @@ next-env.d.ts
 # Impeccable review screenshots: capture evidence for design reviews,
 # regenerated on every pass. Approved comps in .impeccable/mocks/ stay tracked.
 /.impeccable/review/
+
+# Agent worktrees
+/.claude/worktrees/

@@ -9,20 +9,32 @@
 
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
+import { minorUnitDigits } from "./money";
 
 /* --- Money --------------------------------------------------------------- */
 
-/** 61200 -> "$612.00". Set `compact` for "$612" when the cents are zero. */
-export function money(cents: number, opts: { compact?: boolean; sign?: boolean } = {}) {
-    const { compact = false, sign = false } = opts;
-    const value = Math.abs(cents) / 100;
-    const hasCents = Math.abs(cents) % 100 !== 0;
+/**
+ * 61200 -> "$612.00". Set `compact` for "$612" when the cents are zero.
+ *
+ * `cents` means minor units of `currency` (the trip's base currency — see
+ * `trips.currency`). For JPY that is whole yen, for KWD thousandths: the
+ * scale comes from `minorUnitDigits`, never an assumed 100.
+ */
+export function money(
+    cents: number,
+    opts: { compact?: boolean; sign?: boolean; currency?: string } = {},
+) {
+    const { compact = false, sign = false, currency = "USD" } = opts;
+    const digits = minorUnitDigits(currency);
+    const scale = 10 ** digits;
+    const value = Math.abs(cents) / scale;
+    const hasCents = Math.abs(cents) % scale !== 0;
 
     const body = value.toLocaleString("en-US", {
         style: "currency",
-        currency: "USD",
-        minimumFractionDigits: compact && !hasCents ? 0 : 2,
-        maximumFractionDigits: compact && !hasCents ? 0 : 2,
+        currency,
+        minimumFractionDigits: compact && !hasCents ? 0 : digits,
+        maximumFractionDigits: compact && !hasCents ? 0 : digits,
     });
 
     if (sign && cents > 0) return `+${body}`;

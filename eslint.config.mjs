@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Approved static HTML screens, kept as the visual reference. Not app source.
     "mockups/**",
+    // Agent git worktrees; each is linted from its own checkout.
+    ".claude/**",
   ]),
 ]);
 

@@ -39,6 +39,8 @@ describe("addCalendarDays", () => {
 describe("money", () => {
     it("renders cents as dollars", () => {
         expect(money(61_200)).toBe("$612.00");
+        expect(money(1200, { currency: "JPY" })).toBe("¥1,200");
+        expect(money(31_840, { currency: "EUR" })).toBe("€318.40");
     });
 
     it("keeps cents when they are non-zero", () => {

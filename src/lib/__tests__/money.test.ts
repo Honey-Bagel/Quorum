@@ -7,7 +7,54 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { centsToDollarInput, parseDollarsToCents } from "../money";
+import {
+    centsToDollarInput,
+    convertMinor,
+    isValidCurrency,
+    minorToInput,
+    minorUnitDigits,
+    parseAmountToMinor,
+    parseDollarsToCents,
+} from "../money";
+
+describe("currencies", () => {
+    it("knows minor-unit digits per currency", () => {
+        expect(minorUnitDigits("USD")).toBe(2);
+        expect(minorUnitDigits("JPY")).toBe(0);
+        expect(minorUnitDigits("KWD")).toBe(3);
+    });
+
+    it("validates ISO codes", () => {
+        expect(isValidCurrency("EUR")).toBe(true);
+        expect(isValidCurrency("eur")).toBe(false);
+        expect(isValidCurrency("XX")).toBe(false);
+    });
+
+    it("parses amounts at the currency's precision", () => {
+        expect(parseAmountToMinor("1,200", "JPY")).toBe(1200);
+        expect(parseAmountToMinor("1200.5", "JPY")).toBe("invalid");
+        expect(parseAmountToMinor("318.40", "USD")).toBe(31840);
+        expect(parseAmountToMinor("1.234", "KWD")).toBe(1234);
+        expect(parseAmountToMinor("", "EUR")).toBeNull();
+        expect(parseAmountToMinor("12abc", "EUR")).toBe("invalid");
+    });
+
+    it("round-trips minor units to form input", () => {
+        expect(minorToInput(1200, "JPY")).toBe("1200");
+        expect(minorToInput(24000, "USD")).toBe("240.00");
+        expect(minorToInput(null, "USD")).toBe("");
+    });
+
+    it("converts between currencies to whole minor units", () => {
+        // ¥10,000 at 0.0067 USD per JPY = $67.00
+        expect(convertMinor(10_000, "JPY", "USD", 0.0067)).toBe(6700);
+        // $100.00 at 149.5 JPY per USD = ¥14,950
+        expect(convertMinor(10_000, "USD", "JPY", "149.5")).toBe(14_950);
+        expect(convertMinor(12_345, "EUR", "EUR", 999)).toBe(12_345);
+        expect(Number.isInteger(convertMinor(333, "EUR", "USD", 1.0837))).toBe(true);
+        expect(() => convertMinor(100, "EUR", "USD", 0)).toThrow();
+    });
+});
 
 describe("parseDollarsToCents", () => {
     it("converts plain amounts to integer cents", () => {
