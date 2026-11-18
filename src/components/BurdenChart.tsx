@@ -38,6 +38,7 @@ export function BurdenChart({
     view,
     onViewChange,
     canRebalance,
+    currency,
 }: {
     current: BurdenChartModel;
     /** The same chart at the dial's position. Null when there is nothing to shift. */
@@ -45,6 +46,8 @@ export function BurdenChart({
     view: BurdenView;
     onViewChange: (view: BurdenView) => void;
     canRebalance: boolean;
+    /** The trip's currency — every figure here is in its minor units. */
+    currency: string;
 }) {
     const showing = view === "rebalanced" && rebalanced ? rebalanced : current;
 
@@ -93,17 +96,17 @@ export function BurdenChart({
                 <>
                     {/* Desktop / tablet */}
                     <div className="mt-6 hidden sm:block">
-                        <ChartRows model={showing} />
+                        <ChartRows model={showing} currency={currency} />
                     </div>
 
                     {/* Phone: stacked cards, figure right-aligned */}
                     <ul className="mt-5 sm:hidden space-y-4">
                         {showing.rows.map((row) => (
-                            <PhoneCard key={row.person.membershipId} row={row} />
+                            <PhoneCard key={row.person.membershipId} row={row} currency={currency} />
                         ))}
                     </ul>
 
-                    <p className="q-sr-only">{chartSummary(showing, view)}</p>
+                    <p className="q-sr-only">{chartSummary(showing, view, currency)}</p>
                 </>
             ) : (
                 <p className="q-caption mt-5">
@@ -133,7 +136,7 @@ function LegendItem({ tone, label }: { tone: string; label: string }) {
  * same arithmetic is reproduced here so the dashed line lands on the same
  * scale as the bars rather than on the card's full width.
  */
-function ChartRows({ model }: { model: BurdenChartModel }) {
+function ChartRows({ model, currency }: { model: BurdenChartModel; currency: string }) {
     const avgPct = model.averageFraction * CHART_MAX_PCT;
     const avgLeft = `calc(150px + 1rem + (100% - 150px - 1rem - 78px - 1rem) * ${avgPct / 100})`;
 
@@ -144,21 +147,27 @@ function ChartRows({ model }: { model: BurdenChartModel }) {
                 className="q-caption text-[12px] absolute -top-1 -translate-x-1/2 whitespace-nowrap bg-[var(--surface)] px-2 z-10 tabular"
                 style={{ left: avgLeft }}
             >
-                Average {money(model.averageCents)}
+                Average {money(model.averageCents, { currency })}
             </p>
 
             <div className="relative pt-6">
                 <div className="q-average-line" style={{ left: avgLeft }} aria-hidden="true" />
 
                 {model.rows.map((row) => (
-                    <ChartRow key={row.person.membershipId} row={row} />
+                    <ChartRow key={row.person.membershipId} row={row} currency={currency} />
                 ))}
             </div>
         </div>
     );
 }
 
-function ChartRow({ row }: { row: BurdenChartModel["rows"][number] }) {
+function ChartRow({
+    row,
+    currency,
+}: {
+    row: BurdenChartModel["rows"][number];
+    currency: string;
+}) {
     const { person } = row;
 
     return (
@@ -191,7 +200,7 @@ function ChartRow({ row }: { row: BurdenChartModel["rows"][number] }) {
                 className="q-burden-track"
                 style={{ width: `${row.barFraction * CHART_MAX_PCT}%` }}
                 role="img"
-                aria-label={rowLabel(row)}
+                aria-label={rowLabel(row, currency)}
             >
                 <Segment className="q-burden-travel" fraction={row.travelFraction} />
                 <Segment className="q-burden-lodging" fraction={row.lodgingFraction} />
@@ -199,13 +208,19 @@ function ChartRow({ row }: { row: BurdenChartModel["rows"][number] }) {
             </div>
 
             <span className="text-[15px] font-semibold tabular text-right">
-                {money(row.totalCents)}
+                {money(row.totalCents, { currency })}
             </span>
         </div>
     );
 }
 
-function PhoneCard({ row }: { row: BurdenChartModel["rows"][number] }) {
+function PhoneCard({
+    row,
+    currency,
+}: {
+    row: BurdenChartModel["rows"][number];
+    currency: string;
+}) {
     const { person } = row;
 
     return (
@@ -226,7 +241,7 @@ function PhoneCard({ row }: { row: BurdenChartModel["rows"][number] }) {
                     </span>
                 </span>
                 <span className="text-[15px] font-semibold tabular">
-                    {money(row.totalCents)}
+                    {money(row.totalCents, { currency })}
                 </span>
             </div>
 
@@ -243,8 +258,9 @@ function PhoneCard({ row }: { row: BurdenChartModel["rows"][number] }) {
             {/* The breakdown in words: on a phone this is the primary carrier,
                 not a fallback for the bar. */}
             <p className="q-caption mt-1.5 tabular">
-                Travel {money(row.travelCents)} · Lodging {money(row.lodgingCents)} · Shared{" "}
-                {money(row.sharedCents)}
+                Travel {money(row.travelCents, { currency })} · Lodging{" "}
+                {money(row.lodgingCents, { currency })} · Shared{" "}
+                {money(row.sharedCents, { currency })}
             </p>
         </li>
     );
@@ -255,30 +271,31 @@ function Segment({ className, fraction }: { className: string; fraction: number 
     return <div className={`q-burden-seg ${className}`} style={{ width: `${fraction * 100}%` }} />;
 }
 
-function rowLabel(row: BurdenChartModel["rows"][number]) {
+function rowLabel(row: BurdenChartModel["rows"][number], currency: string) {
     return (
-        `${row.person.displayName}: travel ${money(row.travelCents)}, ` +
-        `lodging ${money(row.lodgingCents)}, shared ${money(row.sharedCents)}, ` +
-        `total ${money(row.totalCents)}`
+        `${row.person.displayName}: travel ${money(row.travelCents, { currency })}, ` +
+        `lodging ${money(row.lodgingCents, { currency })}, ` +
+        `shared ${money(row.sharedCents, { currency })}, ` +
+        `total ${money(row.totalCents, { currency })}`
     );
 }
 
-function chartSummary(model: BurdenChartModel, view: BurdenView) {
+function chartSummary(model: BurdenChartModel, view: BurdenView, currency: string) {
     if (model.rows.length === 0) return "No costs entered yet.";
 
     const prefix = view === "rebalanced" ? "Rebalanced burden" : "Burden";
 
     if (model.rows.length === 1) {
         const only = model.rows[0];
-        return `${prefix}: ${only.person.displayName}, ${money(only.totalCents)}.`;
+        return `${prefix}: ${only.person.displayName}, ${money(only.totalCents, { currency })}.`;
     }
 
     return (
-        `${prefix} ranges from ${money(model.rows[0].totalCents)} ` +
+        `${prefix} ranges from ${money(model.rows[0].totalCents, { currency })} ` +
         `(${model.highest?.displayName}) down to ` +
-        `${money(model.rows[model.rows.length - 1].totalCents)} ` +
-        `(${model.lowest?.displayName}). Average ${money(model.averageCents)}, ` +
-        `spread ${money(model.spreadCents)}.`
+        `${money(model.rows[model.rows.length - 1].totalCents, { currency })} ` +
+        `(${model.lowest?.displayName}). Average ${money(model.averageCents, { currency })}, ` +
+        `spread ${money(model.spreadCents, { currency })}.`
     );
 }
 

@@ -30,7 +30,7 @@ export function BalanceStats({ model }: { model: BalanceModel }) {
         >
             <div className="q-card p-5">
                 <p className="q-stat-label">Total trip</p>
-                <p className="q-stat-figure mt-2.5 tabular">{money(model.totalCents)}</p>
+                <p className="q-stat-figure mt-2.5 tabular">{money(model.totalCents, { currency: model.currency })}</p>
                 <p className="q-caption mt-1.5">
                     {model.hasSharedExpenses ? "travel + lodging + shared" : "travel + lodging"}
                 </p>
@@ -38,7 +38,7 @@ export function BalanceStats({ model }: { model: BalanceModel }) {
 
             <div className="q-card p-5">
                 <p className="q-stat-label">Spread</p>
-                <p className="q-stat-figure mt-2.5 tabular">{money(model.spreadCents)}</p>
+                <p className="q-stat-figure mt-2.5 tabular">{money(model.spreadCents, { currency: model.currency })}</p>
                 <p className="q-caption mt-1.5">
                     {model.chart.highest && model.chart.lowest && model.spreadCents > 0
                         ? `${model.chart.highest.firstName} carries the most, ${model.chart.lowest.firstName} the least`
@@ -49,13 +49,7 @@ export function BalanceStats({ model }: { model: BalanceModel }) {
             <div className="q-card p-5">
                 <p className="q-stat-label">Transfers needed</p>
                 <p className="q-stat-figure mt-2.5 tabular">{settle.transfers.length}</p>
-                <p className="q-caption mt-1.5">
-                    {settle.naiveCount > settle.transfers.length
-                        ? `simplified from ${settle.naiveCount}`
-                        : settle.allSquare
-                          ? "everyone is square"
-                          : "nothing to settle yet"}
-                </p>
+                <p className="q-caption mt-1.5 tabular">{transfersCaption(settle)}</p>
             </div>
 
             {/* Invariant 6: an incomplete figure says so in words and carries an
@@ -77,6 +71,21 @@ export function BalanceStats({ model }: { model: BalanceModel }) {
             )}
         </section>
     );
+}
+
+/**
+ * "simplified from 9" describes the expenses; once payments are recorded it
+ * would describe debts that are partly paid, so the caption says that instead.
+ */
+function transfersCaption(settle: BalanceModel["settle"]) {
+    const n = settle.payments.length;
+    if (n > 0 && settle.transfers.length > 0) {
+        return `after ${n} recorded ${n === 1 ? "payment" : "payments"}`;
+    }
+    if (n === 0 && settle.naiveCount > settle.transfers.length) {
+        return `simplified from ${settle.naiveCount}`;
+    }
+    return settle.allSquare ? "everyone is square" : "nothing to settle yet";
 }
 
 /** ["Ana"] -> "Ana"; ["Ana","Bo"] -> "Ana and Bo"; more -> "Ana, Bo and Cy". */

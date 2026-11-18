@@ -17,7 +17,7 @@
  * date fields stack below `sm`.
  */
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Check, CircleAlert, Copy, Link2, Trash2, TriangleAlert, UserCog } from "lucide-react";
 import { Avatar } from "@/components/Avatar";
 import {
@@ -41,6 +41,8 @@ export interface SettingsMember {
     isViewer: boolean;
     /** Null for a non-organizer viewer, who cannot act on the roster. */
     impact: RemovalImpact | null;
+    /** The trip's currency, which `impact.paidCents` is in. */
+    currency?: string;
 }
 
 export function SettingsScreen({
@@ -51,6 +53,7 @@ export function SettingsScreen({
     inviteLink,
     timezones,
     members,
+    currencySection,
 }: {
     tripId: string;
     viewerIsOrganizer: boolean;
@@ -68,6 +71,8 @@ export function SettingsScreen({
     inviteLink: string;
     timezones: { value: string; label: string }[];
     members: SettingsMember[];
+    /** The base-currency section, built and placed by the page. */
+    currencySection?: ReactNode;
 }) {
     return (
         <div className="flex flex-col gap-6">
@@ -93,6 +98,8 @@ export function SettingsScreen({
             ) : (
                 <ReadOnlyDetails trip={trip} />
             )}
+
+            {currencySection}
 
             <LeaveSection tripId={tripId} viewerIsOrganizer={viewerIsOrganizer} soloMember={members.length === 1} />
         </div>
@@ -595,7 +602,9 @@ function RemoveConfirm({
                     {impact && impact.paidExpenseCount > 0 && (
                         <li>
                             <strong className="font-semibold">Kept:</strong> the{" "}
-                            <span className="tabular">{money(impact.paidCents)}</span> they
+                            <span className="tabular">
+                                {money(impact.paidCents, { currency: member.currency })}
+                            </span> they
                             fronted across{" "}
                             <span className="tabular">{impact.paidExpenseCount}</span>{" "}
                             {impact.paidExpenseCount === 1 ? "expense" : "expenses"}. Settle-up

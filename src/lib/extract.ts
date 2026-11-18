@@ -32,8 +32,21 @@ export const extractedSegmentSchema = z.object({
     destination: z.string().nullable(),
     carrier: z.string().nullable(),
     confirmationCode: z.string().nullable(),
-    /** Total fare in cents. Null when the confirmation does not state one. */
+    /**
+     * Total fare in minor units of `currency` (cents for USD, whole yen for
+     * JPY). Null when the confirmation does not state one.
+     */
     costCents: z.number().int().nonnegative().nullable(),
+    /**
+     * ISO 4217 code the fare is priced in, e.g. "JPY". Optional: a missing or
+     * malformed code becomes null rather than failing the whole extraction,
+     * and the form then keeps its own currency for a human to confirm.
+     */
+    currency: z
+        .string()
+        .nullable()
+        .optional()
+        .transform((v) => (v && /^[A-Za-z]{3}$/.test(v.trim()) ? v.trim().toUpperCase() : null)),
 });
 
 export const extractionResultSchema = z.object({
@@ -58,7 +71,7 @@ Rules:
 - Report times exactly as written on the confirmation, as local wall-clock time in ISO 8601 with no timezone suffix (e.g. "2026-10-24T23:40"). Never convert to UTC.
 - Separately report the IANA timezone of the airport or city for each segment (e.g. "America/Los_Angeles"). If you cannot determine it confidently, set it to null and list "ianaTimezone" in uncertainFields.
 - A round-trip confirmation produces two segments: one "arrival" and one "departure", from the traveller's perspective at the destination.
-- Money is integer cents. $612.40 is 61240. If the total fare is ambiguous or covers multiple travellers, set costCents to null and list "costCents" in uncertainFields.
+- Money is an integer in the minor unit of the currency it is priced in, and that currency's ISO 4217 code goes in "currency". $612.40 is costCents 61240 with currency "USD"; ¥12,000 is costCents 12000 with currency "JPY"; €89.50 is 8950 with "EUR". If the currency is not stated or is ambiguous (a bare "$" could be USD, CAD or AUD), give your best reading and list "currency" in uncertainFields. If the total fare is ambiguous or covers multiple travellers, set costCents to null and list "costCents" in uncertainFields.
 - Never guess. A null with the field listed in uncertainFields is always better than a confident wrong value — a human reviews every field before it is saved.`;
 
 /* --- Extraction ---------------------------------------------------------- */
@@ -90,7 +103,14 @@ const EXTRACT_TOOL = {
                         destination: { type: ["string", "null"] },
                         carrier: { type: ["string", "null"] },
                         confirmationCode: { type: ["string", "null"] },
-                        costCents: { type: ["integer", "null"] },
+                        costCents: {
+                            type: ["integer", "null"],
+                            description: "Fare in minor units of `currency`.",
+                        },
+                        currency: {
+                            type: ["string", "null"],
+                            description: "ISO 4217 code the fare is priced in, e.g. USD, JPY.",
+                        },
                     },
                     required: ["kind"],
                 },

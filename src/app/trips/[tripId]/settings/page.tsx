@@ -25,6 +25,8 @@ import { inZone } from "@/lib/format";
 import { timezoneOptions } from "@/lib/timezones";
 import { inviteUrl } from "@/lib/invite";
 import { SettingsScreen } from "@/components/SettingsScreen";
+import { TripCurrencySection } from "@/components/TripCurrencySection";
+import { describeRecordedAmounts, recordedAmounts } from "@/lib/trip-currency";
 
 export const metadata = { title: "Trip settings" };
 
@@ -50,6 +52,8 @@ export default async function TripSettingsPage({
               members.map((m) => m.membershipId),
           )
         : {};
+
+    const recorded = await recordedAmounts(tripId);
 
     return (
         <SettingsScreen
@@ -81,7 +85,16 @@ export default async function TripSettingsPage({
                 role: m.role,
                 isViewer: m.userId === user.id,
                 impact: impacts[m.membershipId] ?? null,
+                currency: trip.currency,
             }))}
+            currencySection={
+                <TripCurrencySection
+                    tripId={trip.id}
+                    currency={trip.currency}
+                    canEdit={viewerIsOrganizer}
+                    lockedBy={recorded.total > 0 ? describeRecordedAmounts(recorded) : null}
+                />
+            }
         />
     );
 }

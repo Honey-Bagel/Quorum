@@ -28,7 +28,9 @@ import {
     type BurdenRow,
     type ExpenseInput,
     type MemberCostInput,
+    type SettlementInput,
 } from "./burden";
+import { paypalPayUrl, venmoPayUrl } from "./pay-links";
 import type { TripMember } from "./trips";
 
 /* --- People -------------------------------------------------------------- */
@@ -41,6 +43,10 @@ export interface BalancePerson {
     firstName: string;
     colorIndex: number;
     isViewer: boolean;
+    /** The user id behind the membership — what `settlements` rows store. */
+    userId?: string;
+    /** True for the stand-in for someone no longer on the roster. */
+    isFormer?: boolean;
 }
 
 export function firstNameOf(displayName: string): string {
@@ -60,6 +66,7 @@ function peopleByMembership(
                 firstName: firstNameOf(m.displayName),
                 colorIndex: m.colorIndex,
                 isViewer: m.userId === viewerUserId,
+                userId: m.userId,
             },
         ]),
     );
@@ -79,6 +86,7 @@ function unknownPerson(membershipId: string): BalancePerson {
         firstName: "Former member",
         colorIndex: 1,
         isViewer: false,
+        isFormer: true,
     };
 }
 
@@ -173,7 +181,35 @@ export interface TransferRow {
     amountCents: number;
     /** True when the signed-in reader is on either end of this transfer. */
     involvesViewer: boolean;
+    /**
+     * Links to the payee's own payment page, only when the viewer is the one
+     * paying and the payee has a handle. The app never moves money itself.
+     */
+    payLinks: { venmo: string | null; paypal: string | null };
 }
+
+/** A payment someone recorded, as the settle-up list renders it. */
+export interface PaymentRow {
+    id: string;
+    from: BalancePerson;
+    to: BalancePerson;
+    amountCents: number;
+    note: string | null;
+    /** Preformatted server-side in the trip's zone — invariant 2. */
+    dateLabel: string;
+    recordedByName: string;
+}
+
+/** A recorded settlement, membership-keyed, as the page hands it in. */
+export interface RecordedSettlement extends SettlementInput {
+    id: string;
+    note: string | null;
+    dateLabel: string;
+    recordedByName: string;
+}
+
+/** Payment handles by membership id. Raw — `pay-links.ts` validates them. */
+export type PayHandles = Map<string, { venmo: string | null; paypal: string | null }>;
 
 export interface SettleModel {
     transfers: TransferRow[];
@@ -185,34 +221,64 @@ export interface SettleModel {
     viewerOwedCents: number;
     /** True when there are expenses but every balance already nets to zero. */
     allSquare: boolean;
+    /** Recorded payments, in the order the page handed them in (newest first). */
+    payments: PaymentRow[];
 }
 
 /**
- * Who pays whom, from `simplifyDebts`.
+ * Who pays whom, from `simplifyDebts`, after any recorded payments.
  *
  * `expenses` must be membership-keyed — `toBurdenExpenses(rows, roster)`, the
- * same value `buildCostModel` receives. See the seam note at the top.
+ * same value `buildCostModel` receives. See the seam note at the top. So must
+ * `settlements` — `toSettlementInputs(rows, roster)`.
  *
- * Note this is a *derived* view: there is no `settlements` table and no "mark
- * as paid" control in the comp. It recomputes from the expense rows every
- * time and stores nothing, which means a transfer disappears when the
- * expenses that created it change — correct, since the debt itself changed.
+ * Settlements are a separate ledger of money that has already changed hands.
+ * They reduce what is still owed and nothing else: the burden above is built
+ * from the expenses alone, so a repayment can never change what the trip
+ * cost anyone (invariant 3 — shares still come only from the weights).
  */
 export function buildSettleModel(
     expenses: ExpenseInput[],
     people: Map<string, BalancePerson>,
     viewerMembershipId: string,
+    options: {
+        settlements?: RecordedSettlement[];
+        payHandles?: PayHandles;
+        currency?: string;
+        /** The payment note a pay link pre-fills, e.g. the trip name. */
+        payNote?: string;
+    } = {},
 ): SettleModel {
-    const { transfers, naiveCount } = simplifyDebts(expenses);
+    const settlements = options.settlements ?? [];
+    const currency = options.currency ?? "USD";
+    const { transfers, naiveCount } = simplifyDebts(expenses, settlements);
     const person = (id: string) => people.get(id) ?? unknownPerson(id);
 
-    const rows: TransferRow[] = transfers.map((t) => ({
-        from: person(t.fromMemberId),
-        to: person(t.toMemberId),
-        amountCents: t.amountCents,
-        involvesViewer:
-            t.fromMemberId === viewerMembershipId || t.toMemberId === viewerMembershipId,
-    }));
+    const rows: TransferRow[] = transfers.map((t) => {
+        const viewerPays = t.fromMemberId === viewerMembershipId;
+        const handles = viewerPays ? options.payHandles?.get(t.toMemberId) : undefined;
+
+        return {
+            from: person(t.fromMemberId),
+            to: person(t.toMemberId),
+            amountCents: t.amountCents,
+            involvesViewer:
+                t.fromMemberId === viewerMembershipId || t.toMemberId === viewerMembershipId,
+            payLinks: {
+                venmo: handles
+                    ? venmoPayUrl({
+                          handle: handles.venmo,
+                          amountMinor: t.amountCents,
+                          currency,
+                          note: options.payNote ?? "Trip settle-up",
+                      })
+                    : null,
+                paypal: handles
+                    ? paypalPayUrl({ handle: handles.paypal, amountMinor: t.amountCents, currency })
+                    : null,
+            },
+        };
+    });
 
     let viewerOwesCents = 0;
     let viewerOwedCents = 0;
@@ -226,11 +292,63 @@ export function buildSettleModel(
         naiveCount,
         viewerOwesCents,
         viewerOwedCents,
-        // Expenses exist but nothing is owed: everyone paid their own share, or
-        // the payments already cancel. That is a real, reportable state and
-        // reads very differently from "no expenses yet".
+        // Expenses exist but nothing is owed: everyone paid their own share,
+        // the payments already cancel, or every debt has been repaid. That is
+        // a real, reportable state and reads very differently from "no
+        // expenses yet".
         allSquare: expenses.length > 0 && transfers.length === 0,
+        payments: settlements.map((p) => ({
+            id: p.id,
+            from: person(p.fromMemberId),
+            to: person(p.toMemberId),
+            amountCents: p.amountCents,
+            note: p.note,
+            dateLabel: p.dateLabel,
+            recordedByName: p.recordedByName,
+        })),
     };
+}
+
+/**
+ * Settlement rows as `simplifyDebts` wants them — the same seam
+ * `toBurdenExpenses` crosses. `settlements` store user ids; the solver keys on
+ * membership ids. Someone no longer on the roster keeps their raw user id,
+ * exactly as `toBurdenExpenses` keeps a former member who paid, so a payment
+ * to them still nets against what is owed to them.
+ */
+export function toSettlementInputs<T extends { fromUserId: string; toUserId: string }>(
+    rows: T[],
+    roster: { membershipId: string; userId: string }[],
+): (Omit<T, "fromUserId" | "toUserId"> & { fromMemberId: string; toMemberId: string })[] {
+    const membershipByUser = new Map(roster.map((r) => [r.userId, r.membershipId]));
+    return rows.map(({ fromUserId, toUserId, ...rest }) => ({
+        ...rest,
+        fromMemberId: membershipByUser.get(fromUserId) ?? fromUserId,
+        toMemberId: membershipByUser.get(toUserId) ?? toUserId,
+    }));
+}
+
+/* --- Rebalance drift ----------------------------------------------------- */
+
+export interface RebalanceDrift {
+    /** Expenses logged after the last "Apply to expenses". */
+    count: number;
+    /** "3 Nov" — when the last rebalance was applied, in the trip's zone. */
+    sinceLabel: string;
+}
+
+/**
+ * How many expenses were logged after the last applied rebalance.
+ *
+ * A new expense starts at weight 1 for everyone on it, so it is split evenly
+ * whatever the group chose for the rest. That is not wrong — the app never
+ * re-applies a rebalance on its own — but it is worth saying, with its
+ * effect, so nobody assumes the adjustment covers it.
+ */
+export function countSinceRebalance(createdAts: Date[], lastRebalancedAt: Date | null): number {
+    if (!lastRebalancedAt) return 0;
+    const cutoff = lastRebalancedAt.getTime();
+    return createdAts.filter((d) => d.getTime() > cutoff).length;
 }
 
 /* --- The page ------------------------------------------------------------ */
@@ -250,6 +368,10 @@ export interface BalanceModel {
     /** Members with a journey cost or lodging answer still missing. */
     incompleteNames: string[];
     viewerMembershipId: string;
+    /** ISO 4217 code every `*Cents` figure here is in. */
+    currency: string;
+    /** Null when there is no applied rebalance or nothing was added since. */
+    drift: RebalanceDrift | null;
 }
 
 /**
@@ -270,6 +392,11 @@ export function buildBalanceModel({
     memberInputs,
     expenses,
     incompleteNames,
+    currency = "USD",
+    tripName = "",
+    settlements = [],
+    payHandles,
+    drift = null,
 }: {
     members: TripMember[];
     viewerUserId: string;
@@ -278,6 +405,13 @@ export function buildBalanceModel({
     /** Membership-keyed. `toBurdenExpenses(rows, roster)`. */
     expenses: ExpenseInput[];
     incompleteNames: string[];
+    currency?: string;
+    tripName?: string;
+    /** Membership-keyed. `toSettlementInputs(rows, roster)`. */
+    settlements?: RecordedSettlement[];
+    /** Keyed by membership id. */
+    payHandles?: PayHandles;
+    drift?: RebalanceDrift | null;
 }): BalanceModel {
     const people = peopleByMembership(members, viewerUserId);
     const burden = computeBurden(memberInputs, expenses);
@@ -288,12 +422,19 @@ export function buildBalanceModel({
         expenses,
         burden,
         chart: buildBurdenChart(burden, people),
-        settle: buildSettleModel(expenses, people, viewerMembershipId),
+        settle: buildSettleModel(expenses, people, viewerMembershipId, {
+            settlements,
+            payHandles,
+            currency,
+            payNote: tripName || undefined,
+        }),
         totalCents: burden.totalCents,
         spreadCents: burden.spreadCents,
         hasSharedExpenses: expenses.length > 0,
         incompleteNames,
         viewerMembershipId,
+        currency,
+        drift: drift && drift.count > 0 ? drift : null,
     };
 }
 

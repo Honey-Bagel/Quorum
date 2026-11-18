@@ -12,6 +12,8 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { CircleAlert } from "lucide-react";
 import { createTrip, type TripFormState } from "../actions";
+import { CurrencySelect } from "@/components/CurrencySelect";
+import { DEFAULT_CURRENCY } from "@/lib/currency-entry";
 
 const EMPTY: TripFormState = {};
 
@@ -80,6 +82,20 @@ export function NewTripForm({
                     Every arrival time and deadline is shown in this zone.
                 </span>
                 {errors.destinationTimezone && <FieldError message={errors.destinationTimezone} />}
+            </div>
+
+            <div>
+                <CurrencySelect
+                    id="currency"
+                    defaultValue={v.currency || DEFAULT_CURRENCY}
+                    label="Currency"
+                    describedBy="currency-hint"
+                />
+                <span id="currency-hint" className="q-hint">
+                    Every cost on the trip is shown in this. People can still enter costs in
+                    other currencies; they are converted when saved.
+                </span>
+                {errors.currency && <FieldError message={errors.currency} />}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

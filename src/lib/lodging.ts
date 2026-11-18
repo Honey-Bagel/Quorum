@@ -52,6 +52,9 @@ export async function listLodging(tripId: string) {
             lodgingId: lodging.id,
             kind: lodging.kind,
             costCents: lodging.costCents,
+            originalCostMinor: lodging.originalCostMinor,
+            originalCurrency: lodging.originalCurrency,
+            fxRate: lodging.fxRate,
             nights: lodging.nights,
             notes: lodging.notes,
         })
@@ -87,6 +90,9 @@ export async function listLodging(tripId: string) {
             colorIndex: r.colorIndex,
             kind: r.kind,
             costCents: r.costCents,
+            originalCostMinor: r.originalCostMinor,
+            originalCurrency: r.originalCurrency,
+            fxRate: r.fxRate,
             nights: r.nights,
             notes: r.notes,
         };

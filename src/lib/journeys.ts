@@ -40,6 +40,9 @@ export async function listJourneys(tripId: string) {
             carrier: segments.carrier,
             confirmationCode: segments.confirmationCode,
             costCents: segments.costCents,
+            originalCostMinor: segments.originalCostMinor,
+            originalCurrency: segments.originalCurrency,
+            fxRate: segments.fxRate,
             parsedFromText: segments.parsedFromText,
         })
         .from(memberships)
@@ -81,6 +84,9 @@ export async function listJourneys(tripId: string) {
             carrier: r.carrier,
             confirmationCode: r.confirmationCode,
             costCents: r.costCents,
+            originalCostMinor: r.originalCostMinor,
+            originalCurrency: r.originalCurrency,
+            fxRate: r.fxRate,
             parsedFromText: r.parsedFromText,
         };
 

@@ -18,6 +18,7 @@ import { requireUser } from "@/lib/auth";
 import { fromZonedParts } from "@/lib/format";
 import { generateInviteCode, nextColorIndex } from "@/lib/invite";
 import { isValidTimezone } from "@/lib/timezones";
+import { DEFAULT_CURRENCY, isSupportedCurrency } from "@/lib/currency-entry";
 import { existingMembership, findTripByInviteCode } from "@/lib/trips";
 
 export interface TripFormState {
@@ -39,6 +40,7 @@ const TripSchema = z
         endDate: z.string().regex(DATE, "Use the date picker.").optional().or(z.literal("")),
         deadlineDate: z.string().regex(DATE, "Use the date picker.").optional().or(z.literal("")),
         deadlineTime: z.string().optional().or(z.literal("")),
+        currency: z.string().refine(isSupportedCurrency, "Pick a currency from the list."),
     })
     .refine((v) => !v.startDate || !v.endDate || v.startDate <= v.endDate, {
         message: "The end date is before the start date.",
@@ -59,6 +61,7 @@ export async function createTrip(
         endDate: String(formData.get("endDate") ?? ""),
         deadlineDate: String(formData.get("deadlineDate") ?? ""),
         deadlineTime: String(formData.get("deadlineTime") ?? ""),
+        currency: String(formData.get("currency") || DEFAULT_CURRENCY).toUpperCase(),
     };
 
     const parsed = TripSchema.safeParse(raw);
@@ -97,6 +100,7 @@ export async function createTrip(
         startDate: v.startDate || null,
         endDate: v.endDate || null,
         decisionDeadline,
+        currency: v.currency,
         createdBy: user.id,
     });
 
@@ -117,6 +121,7 @@ async function insertTripWithOrganizer(input: {
     startDate: string | null;
     endDate: string | null;
     decisionDeadline: Date | null;
+    currency: string;
     createdBy: string;
 }) {
     for (let attempt = 0; attempt < 5; attempt++) {

@@ -29,7 +29,7 @@ import { requireMembership } from "./auth";
 import { inZone } from "./format";
 
 /** The system kinds the app emits. Mirrors the strings in the schema comment. */
-export type SystemKind = "quorum_met" | "overlap_shrink" | "deadline";
+export type SystemKind = "quorum_met" | "overlap_shrink" | "deadline" | "settlement";
 
 /** What an inline item card points at. */
 export type RefType = "activity" | "expense";

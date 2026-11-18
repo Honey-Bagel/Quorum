@@ -37,7 +37,7 @@ export default async function ExpensesPage({
     const [{ user, rows, roster }, [trip], todayValue] = await Promise.all([
         listExpenses(tripId),
         db
-            .select({ zone: trips.destinationTimezone })
+            .select({ zone: trips.destinationTimezone, currency: trips.currency })
             .from(trips)
             .where(eq(trips.id, tripId)),
         todayAtDestination(tripId),
@@ -50,6 +50,9 @@ export default async function ExpensesPage({
         description: e.description,
         category: e.category,
         amountCents: e.amountCents,
+        originalAmountMinor: e.originalAmountMinor,
+        originalCurrency: e.originalCurrency,
+        fxRate: e.fxRate,
         dateLabel: inZone(e.occurredAt, zone, "d MMM"),
         // The same instant as the value a date input round-trips, so editing
         // and saving an untouched expense cannot walk its date.
@@ -84,6 +87,7 @@ export default async function ExpensesPage({
             totalCents={expenseTotalCents(rows)}
             categories={expenseCategories(rows)}
             todayValue={todayValue}
+            currency={trip?.currency ?? "USD"}
         />
     );
 }

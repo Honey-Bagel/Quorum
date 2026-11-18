@@ -48,6 +48,10 @@ export interface LodgingRow {
     kind: LodgingKind;
     /** Only meaningful when `kindTakesCost(kind)`. Null = not reported yet. */
     costCents: number | null;
+    /** Set when the cost was entered in another currency: as typed, its code, the rate. */
+    originalCostMinor?: number | null;
+    originalCurrency?: string | null;
+    fxRate?: string | null;
     nights: number | null;
     notes: string | null;
 }

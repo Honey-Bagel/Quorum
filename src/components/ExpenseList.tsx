@@ -4,13 +4,16 @@
  * Expenses — what the group paid together, and how each thing divides.
  *
  * Ported from mockups/expenses.html: a table that becomes stacked cards on a
- * phone, filter pills, and a detail panel that writes the split. The comp's
- * weight stepper is deliberately not built yet — see `SplitEditor` below.
+ * phone, filter pills, and a detail panel whose `SplitEditor` writes the
+ * split — who is on it, and the comp's ± weight stepper or exact amounts.
  *
- * Invariant 3: not one figure on this screen is divided here. Every share
- * arrives from the server already costed by `splitCents`, which is the same
- * function the settle-up screen reads. The only arithmetic in this file is
- * adding shares up for a caption.
+ * Invariant 3: every share on this screen comes from `splitCents`, the same
+ * function the settle-up screen reads — from the server for saved splits, and
+ * from the same import for the split editor's live preview. Nothing here
+ * divides money any other way.
+ *
+ * Every amount is in the trip's currency (`currency`). An expense entered in
+ * another currency also shows the original and the rate it was converted at.
  *
  * Invariant 6: inclusion is never carried by colour. The selected row has a
  * left bar *and* `aria-selected`; an excluded member has the word "Excluded"
@@ -23,7 +26,9 @@ import {
     Bed,
     CalendarCheck,
     Car,
+    Check,
     CircleAlert,
+    Minus,
     Pencil,
     Plus,
     Receipt,
@@ -34,16 +39,26 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { Avatar, AvatarStack } from "@/components/Avatar";
+import { CurrencySelect } from "@/components/CurrencySelect";
 import {
     deleteExpense,
     saveExpense,
-    toggleExpenseShare,
+    saveExpenseSplit,
     type DeleteExpenseState,
     type ExpenseFormState,
 } from "@/app/trips/[tripId]/expenses/actions";
 import { EXPENSE_CATEGORIES, categoryIconName } from "@/lib/expense-categories";
-import { centsToDollarInput } from "@/lib/money";
+import { minorToInput, parseAmountToMinor } from "@/lib/money";
 import { money } from "@/lib/format";
+import { splitCents } from "@/lib/burden";
+import { amountPlaceholder, conversionNote } from "@/lib/currency-entry";
+import {
+    WEIGHT_MAX,
+    WEIGHT_MIN,
+    formatWeight,
+    looksLikeExactAmounts,
+    stepWeight,
+} from "@/lib/expense-split";
 
 const EMPTY_SAVE: ExpenseFormState = {};
 const EMPTY_MUTATION: DeleteExpenseState = {};
@@ -65,7 +80,12 @@ export interface ExpenseView {
     id: string;
     description: string;
     category: string | null;
+    /** Trip-currency minor units. */
     amountCents: number;
+    /** Set when entered in another currency: as typed, its code, the rate applied. */
+    originalAmountMinor: number | null;
+    originalCurrency: string | null;
+    fxRate: string | null;
     /** Preformatted server-side in the trip's zone — invariant 2. */
     dateLabel: string;
     /** "2026-10-26", for seeding the edit form's date input. */
@@ -100,6 +120,7 @@ export function ExpenseList({
     totalCents,
     categories,
     todayValue,
+    currency,
 }: {
     tripId: string;
     expenses: ExpenseView[];
@@ -109,6 +130,8 @@ export function ExpenseList({
     categories: string[];
     /** Today at the destination, "2026-10-26" — the new-expense default. */
     todayValue: string;
+    /** The trip's base currency: every amount here is in its minor units. */
+    currency: string;
 }) {
     const [category, setCategory] = useState<string | null>(null);
     const [payerId, setPayerId] = useState<string>("");
@@ -149,7 +172,7 @@ export function ExpenseList({
                     <p className="q-caption mt-1.5 tabular">
                         {expenses.length === 0
                             ? "Nothing logged yet"
-                            : `${money(totalCents)} logged across ${expenses.length} ${
+                            : `${money(totalCents, { currency })} logged across ${expenses.length} ${
                                   expenses.length === 1 ? "expense" : "expenses"
                               }`}
                     </p>
@@ -239,6 +262,7 @@ export function ExpenseList({
                             expenses={visible}
                             selectedId={selected?.id ?? null}
                             onSelect={setSelectedId}
+                            currency={currency}
                         />
                     )}
                 </>
@@ -253,6 +277,7 @@ export function ExpenseList({
                     viewerUserId={viewerUserId}
                     onClose={() => setSelectedId(null)}
                     onEdit={() => openDialog(selected)}
+                    currency={currency}
                 />
             )}
 
@@ -264,6 +289,7 @@ export function ExpenseList({
                     roster={roster}
                     viewerUserId={viewerUserId}
                     todayValue={todayValue}
+                    currency={currency}
                     onClose={() => setDialog((d) => ({ ...d, open: false }))}
                 />
             )}
@@ -277,10 +303,12 @@ function ExpenseTable({
     expenses,
     selectedId,
     onSelect,
+    currency,
 }: {
     expenses: ExpenseView[];
     selectedId: string | null;
     onSelect: (id: string) => void;
+    currency: string;
 }) {
     return (
         <section
@@ -378,8 +406,16 @@ function ExpenseTable({
                                     </td>
                                     <td className="text-right">
                                         <span className="text-[14px] font-semibold tabular">
-                                            {money(e.amountCents)}
+                                            {money(e.amountCents, { currency })}
                                         </span>
+                                        {e.originalCurrency &&
+                                            typeof e.originalAmountMinor === "number" && (
+                                                <span className="block text-[12px] text-[var(--text-muted)] tabular">
+                                                    {money(e.originalAmountMinor, {
+                                                        currency: e.originalCurrency,
+                                                    })}
+                                                </span>
+                                            )}
                                     </td>
                                 </tr>
                             );
@@ -418,8 +454,18 @@ function ExpenseTable({
                                             </span>
                                         </span>
                                     </span>
-                                    <span className="text-[15px] font-semibold tabular shrink-0">
-                                        {money(e.amountCents)}
+                                    <span className="text-right shrink-0">
+                                        <span className="block text-[15px] font-semibold tabular">
+                                            {money(e.amountCents, { currency })}
+                                        </span>
+                                        {e.originalCurrency &&
+                                            typeof e.originalAmountMinor === "number" && (
+                                                <span className="block text-[12px] text-[var(--text-muted)] tabular">
+                                                    {money(e.originalAmountMinor, {
+                                                        currency: e.originalCurrency,
+                                                    })}
+                                                </span>
+                                            )}
                                     </span>
                                 </span>
 
@@ -525,6 +571,7 @@ function ExpenseDetailPanel({
     viewerUserId,
     onClose,
     onEdit,
+    currency,
 }: {
     tripId: string;
     expense: ExpenseView;
@@ -532,12 +579,12 @@ function ExpenseDetailPanel({
     viewerUserId: string;
     onClose: () => void;
     onEdit: () => void;
+    currency: string;
 }) {
     const titleId = useId();
 
     // Equal splits state one figure; an uneven one would be a lie as a single
-    // number, so it names the range instead. Week 7 makes uneven splits
-    // reachable; the sentence is already correct for them.
+    // number, so it names the range instead.
     const shareValues = expense.shares.map((s) => s.shareCents);
     const lowest = shareValues.length > 0 ? Math.min(...shareValues) : 0;
     const highest = shareValues.length > 0 ? Math.max(...shareValues) : 0;
@@ -565,8 +612,23 @@ function ExpenseDetailPanel({
                     </button>
                 </div>
 
-                <p className="q-stat-figure mt-5 tabular">{money(expense.amountCents)}</p>
+                <p className="q-stat-figure mt-5 tabular">
+                    {money(expense.amountCents, { currency })}
+                </p>
                 <p className="q-caption mt-1">Total{expense.category ? ` · ${expense.category}` : ""}</p>
+                {conversionNote(
+                    expense.originalAmountMinor,
+                    expense.originalCurrency,
+                    expense.fxRate,
+                ) && (
+                    <p className="q-caption mt-0.5 tabular">
+                        {conversionNote(
+                            expense.originalAmountMinor,
+                            expense.originalCurrency,
+                            expense.fxRate,
+                        )}
+                    </p>
+                )}
 
                 <h3 className="q-stat-label mt-7 mb-3">Paid by</h3>
                 <div className="flex items-center gap-3">
@@ -583,12 +645,20 @@ function ExpenseDetailPanel({
                         )}
                     </span>
                     <span className="text-[14px] font-semibold tabular">
-                        {money(expense.amountCents)}
+                        {money(expense.amountCents, { currency })}
                     </span>
                 </div>
 
                 <h3 className="q-stat-label mt-7 mb-3">Split between</h3>
-                <SplitEditor tripId={tripId} expense={expense} viewerUserId={viewerUserId} />
+                <SplitEditor
+                    // Remount when the stored split changes (a save, or someone
+                    // else's edit arriving), so the draft starts from it.
+                    key={expense.shares.map((s) => `${s.userId}:${s.weight}`).join("|")}
+                    tripId={tripId}
+                    expense={expense}
+                    viewerUserId={viewerUserId}
+                    currency={currency}
+                />
 
                 <div className="q-system-card mt-5" role="status" aria-live="polite">
                     <Receipt
@@ -602,8 +672,8 @@ function ExpenseDetailPanel({
                             ? "Nobody is on this split yet"
                             : `${expense.shares.length} of ${memberCount} sharing · ${
                                   even
-                                      ? `${money(lowest)} each`
-                                      : `${money(lowest)}–${money(highest)} each`
+                                      ? `${money(lowest, { currency })} each`
+                                      : `${money(lowest, { currency })}–${money(highest, { currency })} each`
                               }`}
                     </p>
                 </div>
@@ -646,65 +716,283 @@ function ExpenseDetailPanel({
 }
 
 /**
- * Include or exclude each member.
+ * Who an expense is split between, and in what proportion.
  *
- * The comp draws a ± weight stepper beside every name. Weights are week 7's
- * rebalancing dial, and the column it writes — `expense_shares.weight` — is
- * already here holding 1 for everyone, which is exactly an equal split. What
- * this ships is the half that is meaningful without the dial: whether someone
- * is on the expense at all, which is the presence or absence of their row.
+ * The ± weight stepper from the comp, beside every included name, with each
+ * person's resulting share shown live. Those live figures come from
+ * `splitCents` — the same function the server, the burden chart and settle-up
+ * all use — so what the editor previews is exactly what will be stored and
+ * read back (invariant 3). Nothing here sums floats into money.
  *
- * Each toggle is its own form so one member's pending write does not disable
- * the rest of the list.
+ * Two modes:
+ *   - Weights: relative, 0.5 to 10 in half steps. "2" pays twice what "1" does.
+ *   - Exact amounts: type what each person pays. They must add up to the
+ *     total; they are stored as weights equal to the amounts, which
+ *     `splitCents` reproduces to the cent.
+ *
+ * Edits are a draft until "Save split", so a half-finished exact-amounts
+ * entry never reaches the database. Switching someone off removes their row
+ * on save; switching them on starts them at weight 1.
+ *
+ * Invariant 6: inclusion is a switch with `aria-checked` plus the word
+ * "Excluded"; an exact-amounts total that does not add up says by how much,
+ * with an icon, not just a red figure.
  */
 function SplitEditor({
     tripId,
     expense,
     viewerUserId,
+    currency,
 }: {
     tripId: string;
     expense: ExpenseView;
     viewerUserId: string;
+    currency: string;
 }) {
-    return (
-        <>
-            <ul className="space-y-2.5">
-                {expense.shares.map((s) => (
-                    <li key={s.userId} className="flex items-center gap-3">
-                        <Avatar
-                            name={s.displayName}
-                            colorIndex={s.colorIndex}
-                            size="md"
-                            decorative
-                        />
-                        <span className="text-[14px] font-medium flex-1 min-w-0 truncate">
-                            {s.displayName}
-                            {s.userId === viewerUserId && (
-                                <span className="text-[var(--text-muted)] font-normal"> (you)</span>
-                            )}
-                        </span>
-                        <span className="text-[14px] font-semibold tabular text-right">
-                            {money(s.shareCents)}
-                        </span>
-                        <ShareToggle
-                            tripId={tripId}
-                            expenseId={expense.id}
-                            userId={s.userId}
-                            name={s.displayName}
-                            included
-                        />
-                    </li>
-                ))}
-            </ul>
+    const action = saveExpenseSplit.bind(null, tripId);
+    const [state, formAction, pending] = useActionState(action, EMPTY_SAVE);
 
-            {expense.excluded.length > 0 && (
-                <ul className="space-y-2.5 mt-3.5 pt-3.5 border-t border-[var(--border)]">
-                    {expense.excluded.map((m) => (
-                        <li key={m.userId} className="flex items-center gap-3">
+    const everyone: ExpenseMemberView[] = useMemo(
+        () => [
+            ...expense.shares.map((s) => ({
+                userId: s.userId,
+                displayName: s.displayName,
+                colorIndex: s.colorIndex,
+            })),
+            ...expense.excluded,
+        ],
+        [expense.shares, expense.excluded],
+    );
+
+    const initialWeights = useMemo(
+        () => Object.fromEntries(expense.shares.map((s) => [s.userId, s.weight])),
+        [expense.shares],
+    );
+    const initialMode: SplitMode = looksLikeExactAmounts(expense.shares) ? "exact" : "weights";
+
+    const [mode, setMode] = useState<SplitMode>(initialMode);
+    const [weights, setWeights] = useState<Record<string, number>>(initialWeights);
+    const [exact, setExact] = useState<Record<string, string>>(() =>
+        Object.fromEntries(
+            expense.shares.map((s) => [s.userId, minorToInput(s.shareCents, currency)]),
+        ),
+    );
+
+    const included = everyone.filter((m) => m.userId in weights);
+    const excluded = everyone.filter((m) => !(m.userId in weights));
+
+    // The live preview, through `splitCents` and nothing else.
+    const preview = splitCents(
+        expense.amountCents,
+        included.map((m) => ({ userId: m.userId, weight: weights[m.userId] })),
+    );
+
+    const exactMinor: Record<string, number | null> = {};
+    let exactSum = 0;
+    let exactValid = included.length > 0;
+    for (const m of included) {
+        const parsed = parseAmountToMinor(exact[m.userId] ?? "", currency);
+        const minor = typeof parsed === "number" && parsed > 0 ? parsed : null;
+        exactMinor[m.userId] = minor;
+        if (minor === null) exactValid = false;
+        else exactSum += minor;
+    }
+    const exactRemaining = expense.amountCents - exactSum;
+
+    const dirty =
+        mode !== initialMode ||
+        included.length !== expense.shares.length ||
+        included.some((m) =>
+            mode === "weights"
+                ? weights[m.userId] !== initialWeights[m.userId]
+                : exactMinor[m.userId] !==
+                  expense.shares.find((s) => s.userId === m.userId)?.shareCents,
+        );
+
+    const canSave =
+        dirty && included.length > 0 && (mode === "weights" || (exactValid && exactRemaining === 0));
+
+    const payload =
+        mode === "weights"
+            ? JSON.stringify(Object.fromEntries(included.map((m) => [m.userId, weights[m.userId]])))
+            : JSON.stringify(
+                  Object.fromEntries(included.map((m) => [m.userId, exact[m.userId] ?? ""])),
+              );
+
+    function include(userId: string) {
+        setWeights((w) => ({ ...w, [userId]: 1 }));
+        setExact((e) => ({ ...e, [userId]: e[userId] ?? "" }));
+    }
+
+    function exclude(userId: string) {
+        if (included.length <= 1) return;
+        setWeights((w) => {
+            const next = { ...w };
+            delete next[userId];
+            return next;
+        });
+    }
+
+    function switchMode(next: SplitMode) {
+        if (next === mode) return;
+        if (next === "exact") {
+            // Start from the shares the weights give right now, so switching
+            // modes changes nothing until someone types.
+            setExact(
+                Object.fromEntries(
+                    included.map((m) => [m.userId, minorToInput(preview[m.userId] ?? 0, currency)]),
+                ),
+            );
+        } else if (looksLikeExactAmounts(included.map((m) => ({ userId: m.userId, weight: weights[m.userId] })))) {
+            // Amount-sized weights would read as "4000" on a stepper; start
+            // the stepper from an even split instead.
+            setWeights(Object.fromEntries(included.map((m) => [m.userId, 1])));
+        }
+        setMode(next);
+    }
+
+    function reset() {
+        setMode(initialMode);
+        setWeights(initialWeights);
+        setExact(
+            Object.fromEntries(
+                expense.shares.map((s) => [s.userId, minorToInput(s.shareCents, currency)]),
+            ),
+        );
+    }
+
+    return (
+        <form action={formAction}>
+            <input type="hidden" name="expenseId" value={expense.id} />
+            <input type="hidden" name="mode" value={mode} />
+            <input type="hidden" name="split" value={payload} />
+
+            <div className="q-segmented mb-3.5" role="group" aria-label="How to split">
+                <button
+                    type="button"
+                    className="q-segmented-btn"
+                    aria-pressed={mode === "weights"}
+                    onClick={() => switchMode("weights")}
+                >
+                    Weights
+                </button>
+                <button
+                    type="button"
+                    className="q-segmented-btn"
+                    aria-pressed={mode === "exact"}
+                    onClick={() => switchMode("exact")}
+                >
+                    Exact amounts
+                </button>
+            </div>
+
+            <ul className="space-y-2.5">
+                {included.map((m) => {
+                    const first = firstName(m.displayName);
+                    const weight = weights[m.userId];
+
+                    return (
+                        <li key={m.userId} className="flex items-center gap-2.5">
                             <Avatar
                                 name={m.displayName}
                                 colorIndex={m.colorIndex}
-                                size="md"
+                                size="sm"
+                                decorative
+                            />
+                            <span className="text-[14px] font-medium flex-1 min-w-0 truncate">
+                                {m.displayName}
+                                {m.userId === viewerUserId && (
+                                    <span className="text-[var(--text-muted)] font-normal">
+                                        {" "}
+                                        (you)
+                                    </span>
+                                )}
+                            </span>
+
+                            {mode === "weights" ? (
+                                <>
+                                    <span className="flex items-center border border-[var(--border-strong)] rounded-md shrink-0">
+                                        <button
+                                            type="button"
+                                            className="px-2 py-1.5 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40"
+                                            aria-label={`Decrease ${first}'s share`}
+                                            disabled={weight <= WEIGHT_MIN}
+                                            onClick={() =>
+                                                setWeights((w) => ({
+                                                    ...w,
+                                                    [m.userId]: stepWeight(w[m.userId], -1),
+                                                }))
+                                            }
+                                        >
+                                            <Minus size={15} strokeWidth={1.75} aria-hidden="true" />
+                                        </button>
+                                        <span
+                                            className="px-1 text-[13px] font-semibold tabular w-[38px] text-center"
+                                            aria-live="polite"
+                                        >
+                                            {formatWeight(weight)}
+                                            <span className="q-sr-only">
+                                                {" "}
+                                                share weight for {m.displayName}
+                                            </span>
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="px-2 py-1.5 text-[var(--text-muted)] hover:text-[var(--text)] disabled:opacity-40"
+                                            aria-label={`Increase ${first}'s share`}
+                                            disabled={weight >= WEIGHT_MAX}
+                                            onClick={() =>
+                                                setWeights((w) => ({
+                                                    ...w,
+                                                    [m.userId]: stepWeight(w[m.userId], 1),
+                                                }))
+                                            }
+                                        >
+                                            <Plus size={15} strokeWidth={1.75} aria-hidden="true" />
+                                        </button>
+                                    </span>
+                                    <span className="text-[14px] font-semibold tabular w-[64px] text-right shrink-0">
+                                        {money(preview[m.userId] ?? 0, { currency })}
+                                    </span>
+                                </>
+                            ) : (
+                                <>
+                                    <label htmlFor={`exact-${expense.id}-${m.userId}`} className="q-sr-only">
+                                        Amount {m.displayName} pays, in {currency}
+                                    </label>
+                                    <input
+                                        id={`exact-${expense.id}-${m.userId}`}
+                                        inputMode="decimal"
+                                        value={exact[m.userId] ?? ""}
+                                        onChange={(e) =>
+                                            setExact((x) => ({ ...x, [m.userId]: e.target.value }))
+                                        }
+                                        className={`q-input tabular !py-1.5 !px-2.5 w-[104px] shrink-0 text-right ${
+                                            exactMinor[m.userId] === null ? "q-input-error" : ""
+                                        }`}
+                                    />
+                                </>
+                            )}
+
+                            <IncludeSwitch
+                                name={m.displayName}
+                                included
+                                disabled={included.length <= 1}
+                                onToggle={() => exclude(m.userId)}
+                            />
+                        </li>
+                    );
+                })}
+            </ul>
+
+            {excluded.length > 0 && (
+                <ul className="space-y-2.5 mt-3.5 pt-3.5 border-t border-[var(--border)]">
+                    {excluded.map((m) => (
+                        <li key={m.userId} className="flex items-center gap-2.5">
+                            <Avatar
+                                name={m.displayName}
+                                colorIndex={m.colorIndex}
+                                size="sm"
                                 decorative
                             />
                             <span className="text-[14px] flex-1 min-w-0 truncate text-[var(--text-muted)]">
@@ -712,69 +1000,117 @@ function SplitEditor({
                                 {m.userId === viewerUserId && " (you)"}
                             </span>
                             <span className="q-tag q-tag-neutral">Excluded</span>
-                            <ShareToggle
-                                tripId={tripId}
-                                expenseId={expense.id}
-                                userId={m.userId}
+                            <IncludeSwitch
                                 name={m.displayName}
                                 included={false}
+                                onToggle={() => include(m.userId)}
                             />
                         </li>
                     ))}
                 </ul>
             )}
-        </>
+
+            {mode === "exact" && (
+                <p
+                    className={`mt-3 text-[13px] tabular flex items-start gap-1.5 ${
+                        exactValid && exactRemaining === 0 ? "" : "text-[var(--text-muted)]"
+                    }`}
+                    role="status"
+                    aria-live="polite"
+                >
+                    {exactValid && exactRemaining === 0 ? (
+                        <>
+                            <Check
+                                size={15}
+                                strokeWidth={2}
+                                className="text-[var(--primary)] shrink-0 mt-px"
+                                aria-hidden="true"
+                            />
+                            Adds up to {money(expense.amountCents, { currency })}.
+                        </>
+                    ) : (
+                        <>
+                            <CircleAlert
+                                size={15}
+                                strokeWidth={1.75}
+                                className="text-[var(--warning)] shrink-0 mt-px"
+                                aria-hidden="true"
+                            />
+                            {!exactValid
+                                ? "Give everyone on the split an amount above zero."
+                                : exactRemaining > 0
+                                  ? `${money(exactRemaining, { currency })} left to assign of ${money(expense.amountCents, { currency })}.`
+                                  : `${money(-exactRemaining, { currency })} over the ${money(expense.amountCents, { currency })} total.`}
+                        </>
+                    )}
+                </p>
+            )}
+
+            {state.error && (
+                <p className="q-form-error mt-3" role="alert">
+                    <CircleAlert
+                        size={15}
+                        strokeWidth={1.75}
+                        className="shrink-0 mt-px"
+                        aria-hidden="true"
+                    />
+                    {state.error}
+                </p>
+            )}
+
+            {dirty && (
+                <div className="flex items-center gap-3 mt-4">
+                    <button
+                        type="submit"
+                        className="q-btn q-btn-primary flex-1"
+                        disabled={pending || !canSave}
+                    >
+                        {pending ? "Saving…" : "Save split"}
+                    </button>
+                    <button type="button" className="q-btn q-btn-secondary" onClick={reset}>
+                        Discard
+                    </button>
+                </div>
+            )}
+        </form>
     );
 }
 
-function ShareToggle({
-    tripId,
-    expenseId,
-    userId,
+type SplitMode = "weights" | "exact";
+
+function IncludeSwitch({
     name,
     included,
+    disabled,
+    onToggle,
 }: {
-    tripId: string;
-    expenseId: string;
-    userId: string;
     name: string;
     included: boolean;
+    disabled?: boolean;
+    onToggle: () => void;
 }) {
-    const action = toggleExpenseShare.bind(null, tripId);
-    const [state, formAction, pending] = useActionState(action, EMPTY_MUTATION);
-
     return (
-        <form action={formAction} className="shrink-0 flex items-center gap-2">
-            <input type="hidden" name="expenseId" value={expenseId} />
-            <input type="hidden" name="userId" value={userId} />
-            <input type="hidden" name="include" value={String(!included)} />
-
-            {state.error && (
-                <span className="q-form-error !mt-0 text-[12px] max-w-[140px]">
-                    {state.error}
-                </span>
-            )}
-
-            <button
-                type="submit"
-                role="switch"
-                aria-checked={included}
-                disabled={pending}
-                className={`w-10 h-[22px] rounded-full relative shrink-0 transition-colors disabled:opacity-60 ${
-                    included ? "bg-[var(--primary)]" : "bg-[var(--border-strong)]"
+        <button
+            type="button"
+            role="switch"
+            aria-checked={included}
+            disabled={disabled}
+            onClick={onToggle}
+            title={disabled ? "An expense has to be split between at least one person." : undefined}
+            className={`w-10 h-[22px] rounded-full relative shrink-0 transition-colors disabled:opacity-60 ${
+                included ? "bg-[var(--primary)]" : "bg-[var(--border-strong)]"
+            }`}
+        >
+            <span
+                className={`absolute top-[3px] w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${
+                    included ? "left-[21px]" : "left-[3px]"
                 }`}
-            >
-                <span
-                    className={`absolute top-[3px] w-4 h-4 rounded-full bg-white shadow-sm transition-transform ${
-                        included ? "left-[21px]" : "left-[3px]"
-                    }`}
-                    aria-hidden="true"
-                />
-                <span className="q-sr-only">
-                    {included ? `Remove ${name} from this expense` : `Include ${name} in this expense`}
-                </span>
-            </button>
-        </form>
+                aria-hidden="true"
+            />
+            <span className="q-sr-only">
+                {included ? `Remove ${name} from this expense` : `Include ${name} in this expense`}
+            </span>
+        </button>
     );
 }
 
@@ -840,8 +1176,9 @@ function DeleteExpenseButton({
 interface Draft {
     description: string;
     payerUserId: string;
-    /** Dollars as typed; converted to cents once, server-side. */
+    /** As typed, in `currency`; converted to trip-currency minor units once, server-side. */
     amount: string;
+    currency: string;
     category: string;
     date: string;
     sharedWith: string[];
@@ -853,6 +1190,7 @@ function ExpenseDialog({
     roster,
     viewerUserId,
     todayValue,
+    currency: tripCurrency,
     onClose,
 }: {
     tripId: string;
@@ -860,6 +1198,7 @@ function ExpenseDialog({
     roster: ExpenseMemberView[];
     viewerUserId: string;
     todayValue: string;
+    currency: string;
     onClose: () => void;
 }) {
     const action = saveExpense.bind(null, tripId);
@@ -870,7 +1209,14 @@ function ExpenseDialog({
         // A new expense defaults to the viewer paying and everyone sharing —
         // the overwhelmingly common case, and both are one click to change.
         payerUserId: expense?.payer.userId ?? viewerUserId,
-        amount: expense ? centsToDollarInput(expense.amountCents) : "",
+        // An expense typed in another currency reopens in that currency, so
+        // an untouched re-save keeps its original amount and rate.
+        amount: expense
+            ? expense.originalCurrency && typeof expense.originalAmountMinor === "number"
+                ? minorToInput(expense.originalAmountMinor, expense.originalCurrency)
+                : minorToInput(expense.amountCents, tripCurrency)
+            : "",
+        currency: expense?.originalCurrency ?? tripCurrency,
         category: expense?.category ?? "",
         date: expense?.dateValue ?? todayValue,
         sharedWith: expense
@@ -941,6 +1287,11 @@ function ExpenseDialog({
     // A preview only — the server recomputes the real split through
     // `splitCents`, which is what gets stored and what settle-up reads.
     const shareCount = values.sharedWith.length;
+    // Saving keeps every stored weight for people who stay on the expense,
+    // so an uneven split must not be described as an even one.
+    const unevenSplit = Boolean(
+        expense && expense.shares.some((s) => s.weight !== expense.shares[0]?.weight),
+    );
 
     return (
         <div
@@ -1019,22 +1370,36 @@ function ExpenseDialog({
                                 <label htmlFor="expense-amount" className="q-label">
                                     Amount
                                 </label>
-                                <input
-                                    id="expense-amount"
-                                    name="amount"
-                                    inputMode="decimal"
-                                    placeholder="318.40"
-                                    value={values.amount}
-                                    onChange={(e) =>
-                                        setValues((v) => ({ ...v, amount: e.target.value }))
-                                    }
-                                    className={`q-input tabular mt-1.5 ${
-                                        errors.amount ? "q-input-error" : ""
-                                    }`}
-                                    aria-describedby={
-                                        errors.amount ? "expense-amount-error" : undefined
-                                    }
-                                />
+                                <div className="flex gap-2 mt-1.5">
+                                    <input
+                                        id="expense-amount"
+                                        name="amount"
+                                        inputMode="decimal"
+                                        placeholder={amountPlaceholder(values.currency)}
+                                        value={values.amount}
+                                        onChange={(e) =>
+                                            setValues((v) => ({ ...v, amount: e.target.value }))
+                                        }
+                                        className={`q-input tabular flex-1 min-w-0 ${
+                                            errors.amount ? "q-input-error" : ""
+                                        }`}
+                                        aria-describedby={
+                                            errors.amount ? "expense-amount-error" : undefined
+                                        }
+                                    />
+                                    <CurrencySelect
+                                        id="expense-currency"
+                                        value={values.currency}
+                                        onChange={(code) =>
+                                            setValues((v) => ({ ...v, currency: code }))
+                                        }
+                                        tripCurrency={tripCurrency}
+                                        label="Currency of this amount"
+                                        hideLabel
+                                        compact
+                                        className="w-[96px] shrink-0"
+                                    />
+                                </div>
                                 {errors.amount ? (
                                     <p id="expense-amount-error" className="q-form-error mt-1.5">
                                         <CircleAlert
@@ -1046,7 +1411,11 @@ function ExpenseDialog({
                                         {errors.amount}
                                     </p>
                                 ) : (
-                                    <span className="q-hint">In dollars. The full amount paid.</span>
+                                    <span className="q-hint">
+                                        {values.currency === tripCurrency
+                                            ? "The full amount paid."
+                                            : `The full amount paid, in ${values.currency}. Converted to ${tripCurrency} at that day's rate when you save.`}
+                                    </span>
                                 )}
                             </div>
 
@@ -1185,7 +1554,9 @@ function ExpenseDialog({
                                 <p className="q-hint !mt-0 tabular">
                                     {shareCount === 0
                                         ? "Pick at least one person."
-                                        : `Splits ${shareCount === roster.length ? "evenly" : ""} between ${shareCount} of ${roster.length}.`}
+                                        : unevenSplit
+                                          ? `Between ${shareCount} of ${roster.length}. Everyone keeps their current share weight; anyone added starts at 1.`
+                                          : `Splits ${shareCount === roster.length ? "evenly" : ""} between ${shareCount} of ${roster.length}.`}
                                 </p>
                                 <button
                                     type="button"

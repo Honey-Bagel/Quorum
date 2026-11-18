@@ -7,7 +7,8 @@
  * so it runs `requireMembership` on the tripId itself. The trip layout having
  * done so is not enough.
  *
- * Invariant 1: cost arrives from the form as dollars and becomes integer cents
+ * Invariant 1: cost arrives from the form as typed, in the currency the stay
+ * was priced in, and becomes integer minor units of the trip's currency
  * exactly once, here at the boundary — the same conversion `saveSegment` does,
  * and for the same reason.
  */
@@ -16,9 +17,10 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { lodging, memberships } from "@/db/schema";
+import { lodging, memberships, trips } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
-import { parseDollarsToCents } from "@/lib/money";
+import { readCurrencyField } from "@/lib/currency-entry";
+import { toTripCurrency } from "@/lib/fx";
 import { kindTakesCost, type LodgingKind } from "@/lib/lodging";
 
 export interface LodgingFormState {
@@ -32,6 +34,7 @@ const LodgingSchema = z.object({
     membershipId: z.string().uuid("Pick whose lodging this is."),
     kind: z.enum(["shared", "hotel", "home", "hosted"]),
     cost: z.string().optional().or(z.literal("")),
+    currency: z.string().max(3).optional().or(z.literal("")),
     nights: z.string().optional().or(z.literal("")),
     notes: z.string().trim().max(500).optional().or(z.literal("")),
 });
@@ -54,6 +57,7 @@ export async function saveLodging(
         membershipId: String(formData.get("membershipId") ?? ""),
         kind: String(formData.get("kind") ?? ""),
         cost: String(formData.get("cost") ?? ""),
+        currency: String(formData.get("currency") ?? ""),
         nights: String(formData.get("nights") ?? ""),
         notes: String(formData.get("notes") ?? ""),
     };
@@ -81,11 +85,6 @@ export async function saveLodging(
         return { error: "That person is not on this trip.", values: raw };
     }
 
-    const cents = parseDollarsToCents(v.cost ?? "");
-    if (cents === "invalid") {
-        return { fieldErrors: { cost: "Enter an amount like 240.00." }, values: raw };
-    }
-
     const nights = parseNights(v.nights ?? "");
     if (nights === "invalid") {
         return { fieldErrors: { nights: "Enter a whole number of nights." }, values: raw };
@@ -96,17 +95,69 @@ export async function saveLodging(
     // with someone" would leave a stale amount counting toward that member's
     // burden — a number on screen that nothing on screen explains.
     const kind = v.kind as LodgingKind;
-    const costCents = kindTakesCost(kind) ? cents : null;
 
     const [existing] = await db
-        .select({ id: lodging.id })
+        .select({
+            id: lodging.id,
+            originalCostMinor: lodging.originalCostMinor,
+            originalCurrency: lodging.originalCurrency,
+            fxRate: lodging.fxRate,
+        })
         .from(lodging)
         .where(eq(lodging.membershipId, v.membershipId));
+
+    // The cost is typed in whatever currency the stay was priced in and
+    // stored in the trip's, converted once here (see `money.ts`). A stay has
+    // no single date, so it converts at the latest rate — and an edit that
+    // leaves amount and currency alone keeps the rate it was saved at.
+    let cost: {
+        costCents: number | null;
+        originalCostMinor: number | null;
+        originalCurrency: string | null;
+        fxRate: string | null;
+    } = { costCents: null, originalCostMinor: null, originalCurrency: null, fxRate: null };
+
+    if (kindTakesCost(kind) && (v.cost ?? "").trim()) {
+        const [trip] = await db
+            .select({ currency: trips.currency })
+            .from(trips)
+            .where(eq(trips.id, tripId));
+        const tripCurrency = trip?.currency ?? "USD";
+
+        const currency = readCurrencyField(v.currency ?? "", tripCurrency);
+        if (!currency) {
+            return { fieldErrors: { cost: "Pick a currency from the list." }, values: raw };
+        }
+
+        const converted = await toTripCurrency({
+            input: v.cost ?? "",
+            currency,
+            tripCurrency,
+            previous: existing
+                ? {
+                      originalMinor: existing.originalCostMinor,
+                      originalCurrency: existing.originalCurrency,
+                      fxRate: existing.fxRate,
+                  }
+                : null,
+        });
+
+        if (!converted.ok) {
+            return { fieldErrors: { cost: converted.error }, values: raw };
+        }
+
+        cost = {
+            costCents: converted.cents,
+            originalCostMinor: converted.originalMinor,
+            originalCurrency: converted.originalCurrency,
+            fxRate: converted.fxRate,
+        };
+    }
 
     const values = {
         membershipId: v.membershipId,
         kind,
-        costCents,
+        ...cost,
         nights,
         notes: v.notes || null,
     };

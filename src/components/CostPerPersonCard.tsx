@@ -23,9 +23,12 @@ import type { CostModel } from "@/lib/overview";
 export function CostPerPersonCard({
     tripId,
     cost,
+    currency = "USD",
 }: {
     tripId: string;
     cost: CostModel;
+    /** The trip's currency — every figure here is in its minor units. */
+    currency?: string;
 }) {
     return (
         <section className="q-card p-5 sm:p-6" aria-labelledby="cost-heading">
@@ -76,7 +79,7 @@ export function CostPerPersonCard({
                                             aria-hidden="true"
                                         />
                                     )}
-                                    {money(row.totalCents, { compact: true })}
+                                    {money(row.totalCents, { compact: true, currency })}
                                     {row.incomplete && (
                                         <span className="q-sr-only">
                                             — costs still missing for {row.displayName}
@@ -90,7 +93,7 @@ export function CostPerPersonCard({
                     <div className="flex items-center justify-between gap-4 mt-4 pt-4 border-t border-[var(--border)]">
                         <span className="text-[14px] font-medium">Spread</span>
                         <span className="text-[15px] font-semibold tabular">
-                            {money(cost.spreadCents, { compact: true })}
+                            {money(cost.spreadCents, { compact: true, currency })}
                         </span>
                     </div>
 

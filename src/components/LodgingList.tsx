@@ -33,6 +33,9 @@ import {
 } from "@/app/trips/[tripId]/lodging/actions";
 import { LODGING_KINDS, kindTakesCost, type LodgingKind } from "@/lib/lodging-kinds";
 import { money } from "@/lib/format";
+import { minorToInput } from "@/lib/money";
+import { amountPlaceholder, conversionNote } from "@/lib/currency-entry";
+import { CurrencySelect } from "@/components/CurrencySelect";
 
 const EMPTY_SAVE: LodgingFormState = {};
 const EMPTY_DELETE: DeleteLodgingState = {};
@@ -46,7 +49,12 @@ export interface LodgingView {
     lodging: {
         id: string;
         kind: LodgingKind;
+        /** Trip-currency minor units. */
         costCents: number | null;
+        /** Set when entered in another currency: as typed, its code, the rate applied. */
+        originalCostMinor: number | null;
+        originalCurrency: string | null;
+        fxRate: string | null;
         nights: number | null;
         notes: string | null;
     } | null;
@@ -66,20 +74,26 @@ function kindMeta(kind: LodgingKind) {
 interface Draft {
     membershipId: string;
     kind: LodgingKind;
-    /** Dollars as typed; converted to cents once, server-side. */
+    /** As typed, in `currency`; converted to trip-currency minor units once, server-side. */
     cost: string;
+    currency: string;
     nights: string;
     notes: string;
 }
 
-function draftFor(view: LodgingView): Draft {
+function draftFor(view: LodgingView, tripCurrency: string): Draft {
     const l = view.lodging;
+    // A cost typed in another currency reopens in that currency, so an
+    // untouched re-save keeps its original amount and rate.
+    const original = l?.originalCurrency && typeof l.originalCostMinor === "number";
 
     return {
         membershipId: view.membershipId,
         kind: l?.kind ?? "shared",
-        cost:
-            l && typeof l.costCents === "number" ? (l.costCents / 100).toFixed(2) : "",
+        cost: original
+            ? minorToInput(l.originalCostMinor, l.originalCurrency as string)
+            : minorToInput(l?.costCents ?? null, tripCurrency),
+        currency: (original ? l?.originalCurrency : null) ?? tripCurrency,
         nights: l && typeof l.nights === "number" ? String(l.nights) : "",
         notes: l?.notes ?? "",
     };
@@ -89,11 +103,14 @@ export function LodgingList({
     tripId,
     rows,
     nightsHint,
+    currency,
 }: {
     tripId: string;
     rows: LodgingView[];
     /** Nights implied by the trip dates, offered as the placeholder. */
     nightsHint: number | null;
+    /** The trip's base currency: every stored cost is in its minor units. */
+    currency: string;
 }) {
     // `key` bumps on every open so the dialog remounts with the new draft as
     // its initial state — syncing props into state in an effect is the pattern
@@ -155,6 +172,7 @@ export function LodgingList({
                             key={row.membershipId}
                             tripId={tripId}
                             row={row}
+                            currency={currency}
                             onEdit={() => openFor(row)}
                         />
                     ))}
@@ -174,6 +192,7 @@ export function LodgingList({
                     tripId={tripId}
                     view={dialog.view}
                     nightsHint={nightsHint}
+                    tripCurrency={currency}
                     onClose={() => setDialog((d) => ({ ...d, open: false }))}
                 />
             )}
@@ -186,10 +205,12 @@ export function LodgingList({
 function LodgingRowView({
     tripId,
     row,
+    currency,
     onEdit,
 }: {
     tripId: string;
     row: LodgingView;
+    currency: string;
     onEdit: () => void;
 }) {
     const l = row.lodging;
@@ -240,7 +261,7 @@ function LodgingRowView({
             </div>
 
             <div className="flex items-center gap-3 ml-auto">
-                <LodgingCost lodging={l} />
+                <LodgingCost lodging={l} currency={currency} />
 
                 <button
                     type="button"
@@ -271,7 +292,13 @@ function LodgingRowView({
  * kind that costs nothing, and a gap where someone owes a figure. The third
  * gets the icon and the words (invariant 6) — an empty cell would read as free.
  */
-function LodgingCost({ lodging }: { lodging: LodgingView["lodging"] }) {
+function LodgingCost({
+    lodging,
+    currency,
+}: {
+    lodging: LodgingView["lodging"];
+    currency: string;
+}) {
     if (!lodging) return null;
 
     if (!kindTakesCost(lodging.kind)) {
@@ -292,8 +319,17 @@ function LodgingCost({ lodging }: { lodging: LodgingView["lodging"] }) {
         );
     }
 
+    const note = conversionNote(lodging.originalCostMinor, lodging.originalCurrency, lodging.fxRate);
+
     return (
-        <span className="text-[15px] font-semibold tabular">{money(lodging.costCents)}</span>
+        <span className="text-right">
+            <span className="block text-[15px] font-semibold tabular">
+                {money(lodging.costCents, { currency })}
+            </span>
+            {note && (
+                <span className="block text-[12px] text-[var(--text-muted)] tabular">{note}</span>
+            )}
+        </span>
     );
 }
 
@@ -352,11 +388,13 @@ function LodgingDialog({
     tripId,
     view,
     nightsHint,
+    tripCurrency,
     onClose,
 }: {
     tripId: string;
     view: LodgingView;
     nightsHint: number | null;
+    tripCurrency: string;
     onClose: () => void;
 }) {
     const action = saveLodging.bind(null, tripId);
@@ -364,7 +402,7 @@ function LodgingDialog({
 
     // Seeded once from the row this dialog was opened for; the parent keys the
     // component so a different row remounts rather than syncing through props.
-    const [values, setValues] = useState<Draft>(() => draftFor(view));
+    const [values, setValues] = useState<Draft>(() => draftFor(view, tripCurrency));
 
     const dialogRef = useRef<HTMLDivElement>(null);
     const lastFocused = useRef<HTMLElement | null>(null);
@@ -493,20 +531,36 @@ function LodgingDialog({
                                 <label htmlFor="lodging-cost" className="q-label">
                                     Cost
                                 </label>
-                                <input
-                                    id="lodging-cost"
-                                    name="cost"
-                                    inputMode="decimal"
-                                    placeholder="240.00"
-                                    value={values.cost}
-                                    onChange={(e) =>
-                                        setValues((v) => ({ ...v, cost: e.target.value }))
-                                    }
-                                    className={`q-input tabular mt-1.5 ${
-                                        errors.cost ? "q-input-error" : ""
-                                    }`}
-                                    aria-describedby={errors.cost ? "lodging-cost-error" : undefined}
-                                />
+                                <div className="flex gap-2 mt-1.5">
+                                    <input
+                                        id="lodging-cost"
+                                        name="cost"
+                                        inputMode="decimal"
+                                        placeholder={amountPlaceholder(values.currency, 240)}
+                                        value={values.cost}
+                                        onChange={(e) =>
+                                            setValues((v) => ({ ...v, cost: e.target.value }))
+                                        }
+                                        className={`q-input tabular flex-1 min-w-0 ${
+                                            errors.cost ? "q-input-error" : ""
+                                        }`}
+                                        aria-describedby={
+                                            errors.cost ? "lodging-cost-error" : undefined
+                                        }
+                                    />
+                                    <CurrencySelect
+                                        id="lodging-currency"
+                                        value={values.currency}
+                                        onChange={(code) =>
+                                            setValues((v) => ({ ...v, currency: code }))
+                                        }
+                                        tripCurrency={tripCurrency}
+                                        label="Currency of this cost"
+                                        hideLabel
+                                        compact
+                                        className="w-[96px] shrink-0"
+                                    />
+                                </div>
                                 {errors.cost ? (
                                     <p id="lodging-cost-error" className="q-form-error mt-1.5">
                                         <CircleAlert
@@ -519,7 +573,9 @@ function LodgingDialog({
                                     </p>
                                 ) : (
                                     <span className="q-hint">
-                                        In dollars. Total for the stay, not per night.
+                                        {values.currency === tripCurrency
+                                            ? "Total for the stay, not per night."
+                                            : `Total for the stay, in ${values.currency}. Converted to ${tripCurrency} at today's rate when you save.`}
                                     </span>
                                 )}
                             </div>

@@ -22,6 +22,9 @@ import {
     type SegmentFormState,
 } from "@/app/trips/[tripId]/journeys/actions";
 import type { ExtractedSegment } from "@/lib/extract";
+import { CurrencySelect } from "@/components/CurrencySelect";
+import { amountPlaceholder, currencySymbol, isSupportedCurrency } from "@/lib/currency-entry";
+import { minorToInput } from "@/lib/money";
 
 const EMPTY_SAVE: SegmentFormState = {};
 const EMPTY_PARSE: ParseState = {};
@@ -42,8 +45,10 @@ export interface SegmentDraft {
     destination: string;
     carrier: string;
     confirmationCode: string;
-    /** Dollars as typed; converted to cents once, server-side. */
+    /** As typed, in `currency`; converted to trip-currency minor units once, server-side. */
     cost: string;
+    /** ISO 4217 code `cost` is in. Absent means the trip's currency. */
+    currency?: string;
     parsedFromText?: string;
     /** Field names the model was unsure about, from `uncertainFields`. */
     uncertain?: string[];
@@ -73,6 +78,7 @@ export function SegmentDialog({
     timezones,
     onClose,
     onSaved,
+    tripCurrency = "USD",
 }: {
     tripId: string;
     open: boolean;
@@ -86,6 +92,8 @@ export function SegmentDialog({
      * window, so the page can surface the banner after the dialog closes.
      */
     onSaved: (shrink: SegmentFormState["shrink"]) => void;
+    /** The trip's base currency, which the cost select defaults to. */
+    tripCurrency?: string;
 }) {
     const save = saveSegment.bind(null, tripId);
     const [state, formAction, pending] = useActionState(save, EMPTY_SAVE);
@@ -159,6 +167,8 @@ export function SegmentDialog({
     const errors = state.fieldErrors ?? {};
     const uncertain = new Set(values.uncertain ?? []);
     const isEdit = Boolean(values.segmentId);
+    const costCurrency = values.currency || tripCurrency;
+    const costSymbol = currencySymbol(costCurrency);
 
     return (
         <div className="q-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -196,7 +206,7 @@ export function SegmentDialog({
                             tripId={tripId}
                             onCandidate={(segment, source, uncertainFields) => {
                                 setValues((current) =>
-                                    applyCandidate(current, segment, source, uncertainFields),
+                                    applyCandidate(current, segment, source, uncertainFields, tripCurrency),
                                 );
                             }}
                         />
@@ -339,18 +349,35 @@ export function SegmentDialog({
                                 />
                             </div>
 
-                            <TextField
-                                label="What it cost you"
-                                name="cost"
-                                value={values.cost}
-                                error={errors.cost}
-                                warn={uncertain.has("costCents")}
-                                placeholder="612.40"
-                                inputMode="decimal"
-                                prefix="$"
-                                hint="Your own travel cost for this leg. Leave blank if you do not know it yet."
-                                onChange={(v) => setValues((c) => ({ ...c, cost: v }))}
-                            />
+                            <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3 items-start">
+                                <TextField
+                                    label="What it cost you"
+                                    name="cost"
+                                    value={values.cost}
+                                    error={errors.cost ?? errors.currency}
+                                    warn={uncertain.has("costCents") || uncertain.has("currency")}
+                                    placeholder={amountPlaceholder(costCurrency, 612.4)}
+                                    inputMode="decimal"
+                                    prefix={costSymbol.length === 1 ? costSymbol : undefined}
+                                    hint={
+                                        costCurrency === tripCurrency
+                                            ? "Your own travel cost for this leg. Leave blank if you do not know it yet."
+                                            : `Your own travel cost for this leg, in ${costCurrency}. Converted to ${tripCurrency} at that day's rate when you save.`
+                                    }
+                                    onChange={(v) => setValues((c) => ({ ...c, cost: v }))}
+                                />
+                                <CurrencySelect
+                                    id="segment-currency"
+                                    value={costCurrency}
+                                    onChange={(code) =>
+                                        setValues((c) => ({ ...c, currency: code }))
+                                    }
+                                    tripCurrency={tripCurrency}
+                                    label="Currency"
+                                    labelClassName="q-th block mb-1.5"
+                                    compact
+                                />
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -554,6 +581,7 @@ function applyCandidate(
     segment: ExtractedSegment,
     sourceText: string,
     uncertainFields: string[],
+    tripCurrency: string,
 ): SegmentDraft {
     const [date, time] = (segment.localDateTime ?? "").split("T");
 
@@ -567,11 +595,21 @@ function applyCandidate(
         destination: segment.destination ?? current.destination,
         carrier: segment.carrier ?? current.carrier,
         confirmationCode: segment.confirmationCode ?? current.confirmationCode,
-        // Cents back to dollars for the input; the server converts once on save.
-        cost:
-            typeof segment.costCents === "number"
-                ? (segment.costCents / 100).toFixed(2)
-                : current.cost,
+        // Minor units back to a typed amount, in the currency the confirmation
+        // was priced in when the model could tell; the server converts once
+        // on save. An unrecognised code keeps the form's currency.
+        ...(typeof segment.costCents === "number"
+            ? (() => {
+                  const code =
+                      segment.currency && isSupportedCurrency(segment.currency)
+                          ? segment.currency
+                          : (current.currency ?? tripCurrency);
+                  return {
+                      cost: minorToInput(segment.costCents, code),
+                      currency: code,
+                  };
+              })()
+            : {}),
         parsedFromText: sourceText,
         uncertain: uncertainFields,
     };

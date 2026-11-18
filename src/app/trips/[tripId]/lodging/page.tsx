@@ -24,7 +24,11 @@ export default async function LodgingPage({
     const [{ user, rows }, [trip]] = await Promise.all([
         listLodging(tripId),
         db
-            .select({ startDate: trips.startDate, endDate: trips.endDate })
+            .select({
+                startDate: trips.startDate,
+                endDate: trips.endDate,
+                currency: trips.currency,
+            })
             .from(trips)
             .where(eq(trips.id, tripId)),
     ]);
@@ -39,6 +43,9 @@ export default async function LodgingPage({
                   id: r.lodging.id,
                   kind: r.lodging.kind,
                   costCents: r.lodging.costCents,
+                  originalCostMinor: r.lodging.originalCostMinor ?? null,
+                  originalCurrency: r.lodging.originalCurrency ?? null,
+                  fxRate: r.lodging.fxRate ?? null,
                   nights: r.lodging.nights,
                   notes: r.lodging.notes,
               }
@@ -50,6 +57,7 @@ export default async function LodgingPage({
             tripId={tripId}
             rows={views}
             nightsHint={nightsBetween(trip?.startDate ?? null, trip?.endDate ?? null)}
+            currency={trip?.currency ?? "USD"}
         />
     );
 }

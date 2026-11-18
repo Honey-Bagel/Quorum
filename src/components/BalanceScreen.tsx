@@ -21,13 +21,14 @@
  * anyone would want to link to or restore.
  */
 
-import { useId, useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { useId, useMemo, useRef, useState } from "react";
+import { Download, History } from "lucide-react";
 import { BurdenChart, useRebalancedChart, type BurdenView } from "@/components/BurdenChart";
 import { RebalancePanel } from "@/components/RebalancePanel";
 import { SettleUpButton, SettleUpPanel } from "@/components/SettleUpList";
 import { BalanceStats } from "@/components/BalanceStats";
 import { REBALANCE_STOPS, type BalanceModel, type BalancePerson } from "@/lib/balance";
+import { money } from "@/lib/format";
 
 export function BalanceScreen({ tripId, model }: { tripId: string; model: BalanceModel }) {
     const settlePanelId = useId();
@@ -35,6 +36,7 @@ export function BalanceScreen({ tripId, model }: { tripId: string; model: Balanc
     const [settleOpen, setSettleOpen] = useState(false);
     const [stopIndex, setStopIndex] = useState(0);
     const [view, setView] = useState<BurdenView>("current");
+    const dialRef = useRef<HTMLInputElement>(null);
 
     // Rebalancing needs shared money to move and more than one person to move
     // it between. With either missing the dial has nothing to do, and saying
@@ -106,7 +108,48 @@ export function BalanceScreen({ tripId, model }: { tripId: string; model: Balanc
                 view={view}
                 onViewChange={setView}
                 canRebalance={canRebalance}
+                currency={model.currency}
             />
+
+            {/* ===== Drift since the last rebalance ===== */}
+            {model.drift && canRebalance && (
+                <div className="q-banner-info flex-wrap mb-6" role="status">
+                    <History
+                        size={20}
+                        strokeWidth={1.75}
+                        className="text-[var(--primary)] shrink-0 mt-0.5"
+                        aria-hidden="true"
+                    />
+                    <div className="min-w-[200px] flex-1">
+                        <p className="text-[14px] tabular">
+                            {model.drift.count}{" "}
+                            {model.drift.count === 1 ? "expense was" : "expenses were"} added
+                            since the last rebalance on {model.drift.sinceLabel}, and{" "}
+                            {model.drift.count === 1 ? "is" : "are"} split by{" "}
+                            {model.drift.count === 1 ? "its" : "their"} own weights. The spread
+                            is now {money(model.spreadCents, { currency: model.currency })}.
+                        </p>
+                        <p className="q-caption mt-1">
+                            Applying an adjustment again includes{" "}
+                            {model.drift.count === 1 ? "it" : "them"}. Nothing changes until
+                            someone does.
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        className="q-btn q-btn-secondary shrink-0 sm:self-center"
+                        // Takes the reader to the dial; which adjustment to
+                        // re-apply is theirs to choose, and nothing is written
+                        // until they press Apply there.
+                        onClick={() => {
+                            dialRef.current?.focus();
+                            dialRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+                        }}
+                    >
+                        Re-apply an adjustment
+                    </button>
+                </div>
+            )}
 
             {/* ===== Rebalance ===== */}
             <RebalancePanel
@@ -124,13 +167,18 @@ export function BalanceScreen({ tripId, model }: { tripId: string; model: Balanc
                 people={people}
                 canRebalance={canRebalance}
                 reason={rebalanceReason(model)}
+                currency={model.currency}
+                dialRef={dialRef}
             />
 
             {/* ===== Settle up ===== */}
             {settleOpen && (
                 <SettleUpPanel
                     id={settlePanelId}
+                    tripId={tripId}
                     settle={model.settle}
+                    people={model.people}
+                    currency={model.currency}
                     hasExpenses={model.hasSharedExpenses}
                     onClose={() => setSettleOpen(false)}
                 />
