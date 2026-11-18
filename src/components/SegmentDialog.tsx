@@ -22,6 +22,7 @@ import {
     type SegmentFormState,
 } from "@/app/trips/[tripId]/journeys/actions";
 import type { ExtractedSegment } from "@/lib/extract";
+import { WhatIfPreview, type WhatIfData } from "@/components/WhatIfPreview";
 
 const EMPTY_SAVE: SegmentFormState = {};
 const EMPTY_PARSE: ParseState = {};
@@ -73,7 +74,15 @@ export function SegmentDialog({
     timezones,
     onClose,
     onSaved,
+    whatIf,
+    viewerMembershipId,
+    previewOnly = false,
 }: {
+    /** Inputs for the live "what does this do to the group" panel. */
+    whatIf?: WhatIfData;
+    viewerMembershipId?: string;
+    /** "Try a flight": compute and show the effect, never save. */
+    previewOnly?: boolean;
     tripId: string;
     open: boolean;
     mode: "manual" | "paste";
@@ -172,10 +181,12 @@ export function SegmentDialog({
                 <div className="flex items-start justify-between gap-4 p-6 pb-5">
                     <div>
                         <h2 id="segment-dialog-title" className="text-[20px] font-semibold">
-                            {isEdit ? "Edit journey" : "Add journey"}
+                            {previewOnly ? "Try a flight" : isEdit ? "Edit journey" : "Add journey"}
                         </h2>
                         <p className="q-caption mt-1">
-                            {showPaste
+                            {previewOnly
+                                ? "See what a flight would do to the group. Nothing is saved."
+                                : showPaste
                                 ? "Paste a flight, train or hotel confirmation email"
                                 : "One arrival or departure, in the local time of that airport"}
                         </p>
@@ -213,7 +224,12 @@ export function SegmentDialog({
                             </>
                         )}
 
-                        <form id="segment-form" action={formAction} className="space-y-3.5">
+                        <form
+                            id="segment-form"
+                            action={previewOnly ? undefined : formAction}
+                            onSubmit={previewOnly ? (e) => e.preventDefault() : undefined}
+                            className="space-y-3.5"
+                        >
                             <input type="hidden" name="segmentId" value={values.segmentId ?? ""} />
                             <input
                                 type="hidden"
@@ -352,6 +368,14 @@ export function SegmentDialog({
                                 onChange={(v) => setValues((c) => ({ ...c, cost: v }))}
                             />
                         </form>
+
+                        {whatIf && (
+                            <WhatIfPreview
+                                data={whatIf}
+                                values={values}
+                                viewerMembershipId={viewerMembershipId ?? ""}
+                            />
+                        )}
                     </div>
                 </div>
 
@@ -365,7 +389,7 @@ export function SegmentDialog({
                             : "Times are stored in UTC and shown in each trip's timezone"}
                     </p>
                     <div className="flex items-center gap-3">
-                        {!showPaste && !isEdit && (
+                        {!previewOnly && !showPaste && !isEdit && (
                             <button
                                 type="button"
                                 className="q-btn q-btn-secondary"
@@ -375,16 +399,18 @@ export function SegmentDialog({
                             </button>
                         )}
                         <button type="button" className="q-btn q-btn-secondary" onClick={onClose}>
-                            Cancel
+                            {previewOnly ? "Close" : "Cancel"}
                         </button>
-                        <button
-                            type="submit"
-                            form="segment-form"
-                            className="q-btn q-btn-primary"
-                            disabled={pending}
-                        >
-                            {pending ? "Saving…" : "Save journey"}
-                        </button>
+                        {!previewOnly && (
+                            <button
+                                type="submit"
+                                form="segment-form"
+                                className="q-btn q-btn-primary"
+                                disabled={pending}
+                            >
+                                {pending ? "Saving…" : "Save journey"}
+                            </button>
+                        )}
                     </div>
                 </div>
             </div>
