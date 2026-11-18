@@ -36,6 +36,9 @@ import { CostPerPersonCard } from "@/components/CostPerPersonCard";
 import { UpcomingCard } from "@/components/UpcomingCard";
 import { StandingShrinkBanner } from "@/components/StandingShrinkBanner";
 import { PickDatesCard } from "@/components/PickDatesCard";
+import { OnboardingSection } from "@/components/OnboardingSection";
+import { ExampleBanner } from "@/components/ExampleTrip";
+import { isExampleCode } from "@/lib/example-seed";
 
 export default async function TripOverviewPage({
     params,
@@ -147,6 +150,8 @@ export default async function TripOverviewPage({
                 </div>
             )}
 
+            {isExampleCode(trip.inviteCode) && <ExampleBanner tripId={trip.id} />}
+
             {/* ===== Page header ===== */}
             <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
                 <div className="min-w-0">
@@ -184,6 +189,13 @@ export default async function TripOverviewPage({
             </div>
 
             {!trip.startDate && <PickDatesCard tripId={trip.id} />}
+            <OnboardingSection
+                trip={trip}
+                members={members}
+                journeys={journeys}
+                lodging={lodgingRows}
+                viewerUserId={user.id}
+            />
 
             {/* ===== Standing shrink warning ===== */}
             {shrink && (

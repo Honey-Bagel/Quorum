@@ -52,10 +52,10 @@ export function Sidebar({
                     <span>Invite people</span>
                 </Link>
 
-                {/* Who you are on this trip. Not a link: it used to open the
+                {/* Who you are on this trip. Opens your account, not the
                     invite page, which is not what anyone clicking their own
                     name expects. */}
-                <div className="q-user-row">
+                <Link href="/account" className="q-user-row" aria-label={`${viewer.displayName}, your account`}>
                     <Avatar
                         name={viewer.displayName}
                         colorIndex={viewer.colorIndex}
@@ -70,7 +70,7 @@ export function Sidebar({
                             {viewer.role === "organizer" ? "Organizer" : "Member"}
                         </span>
                     </span>
-                </div>
+                </Link>
             </div>
         </aside>
     );

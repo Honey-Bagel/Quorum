@@ -19,19 +19,22 @@ export function generateInviteCode(length = CODE_LENGTH) {
     return out;
 }
 
+/** Number of member pastels; mirrors `MEMBER_COLOR_COUNT` in Avatar.tsx. */
+export const MEMBER_COLORS = 10;
+
 /**
- * The next member pastel for a trip, 1-6.
+ * The next member pastel for a trip, 1-10.
  *
- * Picks the lowest color not already taken so a six-person trip gets six
- * distinct colors; past six it wraps, which is intended — the color is a
+ * Picks the lowest color not already taken so a ten-person trip gets ten
+ * distinct colors; past ten it wraps, which is intended — the color is a
  * recognition aid, not an identifier.
  */
 export function nextColorIndex(taken: number[]) {
     const used = new Set(taken);
-    for (let i = 1; i <= 6; i++) {
+    for (let i = 1; i <= MEMBER_COLORS; i++) {
         if (!used.has(i)) return i;
     }
-    return (taken.length % 6) + 1;
+    return (taken.length % MEMBER_COLORS) + 1;
 }
 
 /** Absolute URL for an invite, for copying into a group chat. */

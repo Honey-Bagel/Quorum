@@ -82,7 +82,14 @@ export function TopBar({
 
             <SignOutButton className="hidden sm:inline-flex" />
 
-            <Avatar name={viewer.displayName} colorIndex={viewer.colorIndex} size="lg" />
+            <Link
+                href="/account"
+                className="rounded-full"
+                aria-label={`${viewer.displayName}, your account`}
+                title="Your account"
+            >
+                <Avatar name={viewer.displayName} colorIndex={viewer.colorIndex} size="lg" decorative />
+            </Link>
         </header>
     );
 }

@@ -12,6 +12,8 @@
  * other's addresses in To or CC.
  */
 
+import { isExampleEmail } from "./example-seed";
+
 export type SendResult =
     | { sent: true; id: string | null }
     | { sent: false; reason: "not_configured" | "no_recipients" | "failed"; detail?: string };
@@ -41,7 +43,13 @@ let warnedMissingKey = false;
 
 /** Send a message to each recipient individually. Never throws. */
 export async function sendEmail(message: EmailMessage): Promise<SendResult> {
-    const recipients = [...new Set(message.to.map((t) => t.trim()).filter(Boolean))];
+    // De-duplicated; blank (anonymized account) and `.invalid` (example-trip
+    // placeholder) addresses never receive mail.
+    const recipients = [
+        ...new Set(
+            message.to.map((t) => t.trim()).filter((t) => t && !isExampleEmail(t)),
+        ),
+    ];
 
     if (recipients.length === 0) {
         return { sent: false, reason: "no_recipients" };

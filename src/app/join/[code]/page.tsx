@@ -12,6 +12,7 @@
  * everywhere in the product (design doc § 4), never a list of who.
  */
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarDays, CircleAlert, LogIn, MapPin } from "lucide-react";
@@ -20,9 +21,32 @@ import { calendarDayLabel } from "@/lib/format";
 import { existingMembership, findTripByInviteCode, listMembers } from "@/lib/trips";
 import { Avatar } from "@/components/Avatar";
 import { Wordmark } from "@/components/BrandMark";
+import { getInvitePreview } from "@/lib/invite-preview-data";
+import { inviteDescription } from "@/lib/invite-preview";
 import { JoinForm } from "./JoinForm";
 
-export const metadata = { title: "Join a trip · Quorum" };
+/**
+ * What the invite link unfurls to. Counts only: names and avatars stay behind
+ * sign-in. The image comes from the sibling `opengraph-image.tsx`.
+ */
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+    const { code } = await params;
+    const preview = await getInvitePreview(code).catch(() => null);
+    if (!preview) return { title: "Join a trip · Quorum" };
+
+    const title = `Join ${preview.name} on Quorum`;
+    const description = inviteDescription(preview);
+    return {
+        title,
+        description,
+        openGraph: { title, description, type: "website" },
+        twitter: { card: "summary_large_image", title, description },
+    };
+}
 
 export default async function JoinPage({ params }: { params: Promise<{ code: string }> }) {
     const { code } = await params;

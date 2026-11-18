@@ -29,6 +29,7 @@ import { DiscordSection } from "@/components/DiscordSection";
 import { CalendarFeedSection } from "@/components/CalendarFeedSection";
 import { maskWebhookUrl, storedWebhook } from "@/lib/discord";
 import { calendarFeedUrls } from "@/lib/calendar-token";
+import { TripDangerZone } from "@/components/TripDangerZone";
 
 export const metadata = { title: "Trip settings" };
 
@@ -60,6 +61,7 @@ export default async function TripSettingsPage({
     const webhook = viewerIsOrganizer ? storedWebhook(trip.discordWebhookUrl) : null;
 
     return (
+        <>
         <SettingsScreen
             integrations={
                 <>
@@ -106,5 +108,15 @@ export default async function TripSettingsPage({
                 impact: impacts[m.membershipId] ?? null,
             }))}
         />
+        {viewerIsOrganizer && (
+            <div className="mt-6">
+                <TripDangerZone
+                    tripId={trip.id}
+                    tripName={trip.name}
+                    archived={trip.archivedAt !== null}
+                />
+            </div>
+        )}
+        </>
     );
 }

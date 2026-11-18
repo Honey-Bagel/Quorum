@@ -46,7 +46,7 @@ export const EXAMPLE_TRIP = {
 
 export type ExampleVariant = "original" | "rebooked";
 
-interface ExamplePerson {
+export interface ExamplePerson {
     id: string;
     name: string;
     /** How they would describe where they come from. */
@@ -148,6 +148,9 @@ const PEOPLE: ExamplePerson[] = [
     },
 ];
 
+/** The landing page's people and expenses, for `example-seed.ts` to build a real trip from. */
+export const EXAMPLE_PEOPLE: readonly ExamplePerson[] = PEOPLE;
+
 const ALL = PEOPLE.map((p) => p.id);
 const EXCEPT_MAYA = ALL.filter((id) => id !== "ex-maya");
 
@@ -158,6 +161,8 @@ const EXPENSES: ExpenseInput[] = [
     expense("ex-dinner", "ex-alex", 23600, ALL),
     expense("ex-uber", "ex-jae", 4840, ["ex-alex", "ex-jae"]),
 ];
+
+export const EXAMPLE_EXPENSES: readonly ExpenseInput[] = EXPENSES;
 
 /** Whose pledge the landing page reads from. A reader only ever sees their own. */
 const VIEWER = "ex-alex";
