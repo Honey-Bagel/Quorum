@@ -25,6 +25,7 @@ import { inZone } from "@/lib/format";
 import { timezoneOptions } from "@/lib/timezones";
 import { inviteUrl } from "@/lib/invite";
 import { SettingsScreen } from "@/components/SettingsScreen";
+import { TripDangerZone } from "@/components/TripDangerZone";
 
 export const metadata = { title: "Trip settings" };
 
@@ -52,6 +53,7 @@ export default async function TripSettingsPage({
         : {};
 
     return (
+        <>
         <SettingsScreen
             tripId={trip.id}
             viewerIsOrganizer={viewerIsOrganizer}
@@ -83,5 +85,15 @@ export default async function TripSettingsPage({
                 impact: impacts[m.membershipId] ?? null,
             }))}
         />
+        {viewerIsOrganizer && (
+            <div className="mt-6">
+                <TripDangerZone
+                    tripId={trip.id}
+                    tripName={trip.name}
+                    archived={trip.archivedAt !== null}
+                />
+            </div>
+        )}
+        </>
     );
 }

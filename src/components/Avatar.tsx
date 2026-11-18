@@ -1,7 +1,7 @@
 /**
  * Member avatar.
  *
- * The pastel comes from `memberships.colorIndex` (1-6), assigned on join and
+ * The pastel comes from `memberships.colorIndex` (1-10), assigned on join and
  * used for that member consistently on every screen. Ported from
  * `renderAvatar` in mockups/assets/quorum.js.
  *
@@ -12,20 +12,35 @@
 
 export type AvatarSize = "xs" | "sm" | "md" | "lg";
 
-/** The six member pastels, as CSS custom properties from DESIGN.md. */
+/** How many member pastels exist. Groups run 4-10 people. */
+export const MEMBER_COLOR_COUNT = 10;
+
+/** The member pastels, as CSS custom properties from DESIGN.md. */
 export function memberTone(colorIndex: number) {
-    const clamped = ((colorIndex - 1) % 6 + 6) % 6 + 1;
+    const clamped = ((colorIndex - 1) % MEMBER_COLOR_COUNT + MEMBER_COLOR_COUNT) % MEMBER_COLOR_COUNT + 1;
     return `var(--member-${clamped})`;
 }
 
 /**
  * The same pastels as literal hex, for renderers with no stylesheet (the
- * link-preview image). Mirrors `--member-1`…`--member-6` in globals.css.
+ * link-preview image). Mirrors `--member-1`…`--member-10` in globals.css.
  */
-const MEMBER_HEX = ["#cfe3d4", "#dcd3ee", "#f6d3cb", "#fae6c0", "#cfe0f2", "#f3d7e6"];
+const MEMBER_HEX = [
+    "#cfe3d4",
+    "#dcd3ee",
+    "#f6d3cb",
+    "#fae6c0",
+    "#cfe0f2",
+    "#f3d7e6",
+    "#c2e5e3",
+    "#e1e9b5",
+    "#e3d5c3",
+    "#d2d9e0",
+];
 
 export function memberToneHex(colorIndex: number) {
-    return MEMBER_HEX[(((colorIndex - 1) % 6) + 6) % 6];
+    const n = MEMBER_HEX.length;
+    return MEMBER_HEX[(((colorIndex - 1) % n) + n) % n];
 }
 
 /** "Maya Chen" -> "MC". Falls back to the first two characters. */

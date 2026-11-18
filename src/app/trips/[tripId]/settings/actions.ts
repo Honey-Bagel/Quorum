@@ -36,6 +36,7 @@ import {
 } from "@/lib/auth";
 import { fromZonedParts, inZone } from "@/lib/format";
 import { generateInviteCode } from "@/lib/invite";
+import { deleteTripRows } from "@/lib/trip-lifecycle";
 import { isValidTimezone } from "@/lib/timezones";
 
 export interface SettingsFormState {
@@ -364,7 +365,17 @@ export async function leaveTrip(
         // trip's rows go with the membership.
     }
 
-    await db.delete(memberships).where(eq(memberships.id, membership.id));
+    // The last member leaving deletes the trip rather than orphaning it.
+    const [remaining] = await db
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(and(eq(memberships.tripId, tripId), ne(memberships.id, membership.id)));
+
+    if (remaining) {
+        await db.delete(memberships).where(eq(memberships.id, membership.id));
+    } else {
+        await db.transaction((tx) => deleteTripRows(tx, tripId));
+    }
 
     // `redirect` throws, so it is outside any try block and is the last thing
     // this action does.

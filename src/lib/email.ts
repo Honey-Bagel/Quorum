@@ -18,6 +18,8 @@
  * email the moment a key is set, with no code change.
  */
 
+import { isExampleEmail } from "./example-seed";
+
 export type SendResult =
     | { sent: true; id: string | null }
     | { sent: false; reason: "not_configured" | "no_recipients" | "failed"; detail?: string };
@@ -52,7 +54,11 @@ let warnedMissingKey = false;
  * exercised for real, templating is a contained change to this one file.
  */
 export async function sendEmail(message: EmailMessage): Promise<SendResult> {
-    const recipients = message.to.map((t) => t.trim()).filter(Boolean);
+    // Blank (anonymized account) and `.invalid` (example-trip placeholder)
+    // addresses never receive mail.
+    const recipients = message.to
+        .map((t) => t.trim())
+        .filter((t) => t && !isExampleEmail(t));
 
     if (recipients.length === 0) {
         return { sent: false, reason: "no_recipients" };
