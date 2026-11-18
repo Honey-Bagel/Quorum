@@ -21,6 +21,8 @@ import {
 import { listLodging, lodgingCentsByMember } from "@/lib/lodging";
 import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
 import { dateTime, inZone, zoneAbbrev } from "@/lib/format";
+import { minorToInput } from "@/lib/money";
+import { conversionNote } from "@/lib/currency-entry";
 import { timezoneOptions } from "@/lib/timezones";
 import { JourneyList, type JourneyView, type LegView } from "@/components/JourneyList";
 import { PresenceTimeline } from "@/components/PresenceTimeline";
@@ -95,7 +97,7 @@ export default async function JourneysPage({
 
     const views = journeys
         .filter((j) => j.arrival || j.departure)
-        .map((j) => toView(j, zone));
+        .map((j) => toView(j, zone, trip.currency));
 
     const members = journeys.map((j) => ({
         membershipId: j.membershipId,
@@ -112,6 +114,7 @@ export default async function JourneysPage({
                 defaultTimezone={zone}
                 viewerMembershipId={membership.id}
                 whatIf={whatIf}
+                currency={trip.currency}
             />
 
             {timeline && (
@@ -143,16 +146,24 @@ export default async function JourneysPage({
  * departure from home reads on home's clock — while the timeline above uses
  * the single destination axis. Both are explicit; neither is the browser's.
  */
-function toView(j: JourneyRow, tripZone: string): JourneyView {
+function toView(j: JourneyRow, tripZone: string, currency: string): JourneyView {
     return {
         membershipId: j.membershipId,
         displayName: j.displayName,
         colorIndex: j.colorIndex,
         homeLabel: j.arrival?.origin ?? j.departure?.destination ?? "—",
         route: routeOf(j),
-        arrival: j.arrival ? toLeg(j.arrival, j, tripZone) : null,
-        departure: j.departure ? toLeg(j.departure, j, tripZone) : null,
+        arrival: j.arrival ? toLeg(j.arrival, j, tripZone, currency) : null,
+        departure: j.departure ? toLeg(j.departure, j, tripZone, currency) : null,
         totalCostCents: j.totalCostCents,
+        currency,
+        costNote:
+            [j.arrival, j.departure]
+                .map((s) =>
+                    s ? conversionNote(s.originalCostMinor, s.originalCurrency, s.fxRate) : null,
+                )
+                .filter(Boolean)
+                .join(" + ") || null,
         missingCost: j.missingCost,
     };
 }
@@ -163,7 +174,12 @@ function routeOf(j: JourneyRow) {
     return from && to ? { from, to } : null;
 }
 
-function toLeg(segment: SegmentRow, j: JourneyRow, tripZone: string): LegView {
+function toLeg(
+    segment: SegmentRow,
+    j: JourneyRow,
+    tripZone: string,
+    currency: string,
+): LegView {
     // An arrival lands at the destination; a departure leaves from wherever
     // the member is standing, which for the trip's own legs is the same zone.
     const zone = tripZone;
@@ -188,9 +204,16 @@ function toLeg(segment: SegmentRow, j: JourneyRow, tripZone: string): LegView {
             destination: segment.destination ?? "",
             carrier: segment.carrier ?? "",
             confirmationCode: segment.confirmationCode ?? "",
-            // Cents back to dollars for the form; converted to cents once more
-            // on save, server-side (invariant 1).
-            cost: segment.costCents === null ? "" : (segment.costCents / 100).toFixed(2),
+            // Minor units back to a typed amount for the form; converted once
+            // more on save, server-side (invariant 1). A cost entered in
+            // another currency reopens in that currency, so an untouched
+            // re-save keeps its original amount and rate.
+            ...(segment.originalCurrency && typeof segment.originalCostMinor === "number"
+                ? {
+                      cost: minorToInput(segment.originalCostMinor, segment.originalCurrency),
+                      currency: segment.originalCurrency,
+                  }
+                : { cost: minorToInput(segment.costCents, currency), currency }),
             parsedFromText: segment.parsedFromText ?? "",
         },
     };

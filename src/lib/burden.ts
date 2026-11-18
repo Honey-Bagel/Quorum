@@ -159,17 +159,30 @@ export interface SettleResult {
 }
 
 /**
- * Net every member to a single balance, then match the largest creditor
- * against the largest debtor until everything clears.
+ * A recorded repayment: `fromMemberId` paid `toMemberId` outside the app.
  *
- * Greedy max-creditor/max-debtor is not always the true minimum-cardinality
- * solution (that problem is NP-hard), but it is optimal for the common cases,
- * never worse than n-1 transfers, and it is what the design doc specifies.
- *
- * Note this reads `shareOf` — the same function the burden view uses. That
- * shared dependency is the whole point.
+ * NOT a share. Settlements are a separate ledger of money that has already
+ * moved between members; they change who still owes whom and nothing else.
+ * The burden view never reads them — a repayment does not change what the
+ * trip cost anyone — so invariant 3 still holds: both views derive their
+ * shares from `ExpenseShare.weight` through the same `splitCents`.
  */
-export function simplifyDebts(expenses: ExpenseInput[]): SettleResult {
+export interface SettlementInput {
+    fromMemberId: string;
+    toMemberId: string;
+    amountCents: number;
+}
+
+/**
+ * Every member's net position from the expenses alone: positive is owed to
+ * them, negative is what they owe. Sums to zero by construction, because each
+ * expense adds its whole amount to the payer and `splitCents` takes exactly
+ * that amount back out across the shares.
+ */
+export function netBalances(expenses: ExpenseInput[]): {
+    balance: Record<string, number>;
+    naiveCount: number;
+} {
     const balance: Record<string, number> = {};
     let naiveCount = 0;
 
@@ -189,6 +202,47 @@ export function simplifyDebts(expenses: ExpenseInput[]): SettleResult {
         }
     }
 
+    return { balance, naiveCount };
+}
+
+/**
+ * Fold recorded payments into net balances. Returns a new object.
+ *
+ * A payment from A to B moves A toward being owed and B toward owing, by the
+ * same amount, so the balances still sum to zero whatever was recorded:
+ *   - a partial payment shrinks the debt it pays toward;
+ *   - an over-payment flips it, and B now owes A the excess;
+ *   - a payment between two people with no debt creates one in reverse.
+ * Each of these is what actually happened to the money, so none of them is
+ * clamped or refused here. Non-positive or non-integer amounts are ignored —
+ * the server action never writes one, and a bad row must not unbalance the
+ * ledger.
+ */
+export function applySettlements(
+    balance: Record<string, number>,
+    settlements: SettlementInput[],
+): Record<string, number> {
+    const out: Record<string, number> = { ...balance };
+
+    for (const s of settlements) {
+        if (!Number.isSafeInteger(s.amountCents) || s.amountCents <= 0) continue;
+        if (s.fromMemberId === s.toMemberId) continue;
+        out[s.fromMemberId] = (out[s.fromMemberId] ?? 0) + s.amountCents;
+        out[s.toMemberId] = (out[s.toMemberId] ?? 0) - s.amountCents;
+    }
+
+    return out;
+}
+
+/**
+ * Match the largest creditor against the largest debtor until everything
+ * clears.
+ *
+ * Greedy max-creditor/max-debtor is not always the true minimum-cardinality
+ * solution (that problem is NP-hard), but it is optimal for the common cases,
+ * never worse than n-1 transfers, and it is what the design doc specifies.
+ */
+export function simplifyBalances(balance: Record<string, number>): Transfer[] {
     const creditors = Object.entries(balance)
         .filter(([, v]) => v > 0)
         .map(([id, v]) => ({ id, amount: v }));
@@ -222,5 +276,23 @@ export function simplifyDebts(expenses: ExpenseInput[]): SettleResult {
         if (d.amount === 0) debtors.shift();
     }
 
+    return transfers;
+}
+
+/**
+ * Net every member to a single balance, subtract what has already been repaid,
+ * then simplify what is left into as few transfers as possible.
+ *
+ * Note this reads `splitCents` through `netBalances` — the same function the
+ * burden view uses. That shared dependency is the whole point. Settlements
+ * enter only after the shares have been netted, so they can never change a
+ * share.
+ */
+export function simplifyDebts(
+    expenses: ExpenseInput[],
+    settlements: SettlementInput[] = [],
+): SettleResult {
+    const { balance, naiveCount } = netBalances(expenses);
+    const transfers = simplifyBalances(applySettlements(balance, settlements));
     return { transfers, naiveCount };
 }

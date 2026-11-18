@@ -38,6 +38,10 @@ export interface SegmentRow {
     carrier: string | null;
     confirmationCode: string | null;
     costCents: number | null;
+    /** Set when the cost was entered in another currency: as typed, its code, the rate. */
+    originalCostMinor?: number | null;
+    originalCurrency?: string | null;
+    fxRate?: string | null;
     parsedFromText: string | null;
 }
 

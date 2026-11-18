@@ -30,6 +30,8 @@ import { CalendarFeedSection } from "@/components/CalendarFeedSection";
 import { maskWebhookUrl, storedWebhook } from "@/lib/discord";
 import { calendarFeedUrls } from "@/lib/calendar-token";
 import { TripDangerZone } from "@/components/TripDangerZone";
+import { TripCurrencySection } from "@/components/TripCurrencySection";
+import { describeRecordedAmounts, recordedAmounts } from "@/lib/trip-currency";
 
 export const metadata = { title: "Trip settings" };
 
@@ -59,6 +61,7 @@ export default async function TripSettingsPage({
     // The webhook is a secret: only the organizer's page ever reads it, and
     // only its masked form reaches the browser.
     const webhook = viewerIsOrganizer ? storedWebhook(trip.discordWebhookUrl) : null;
+    const recorded = await recordedAmounts(tripId);
 
     return (
         <>
@@ -109,7 +112,16 @@ export default async function TripSettingsPage({
                 role: m.role,
                 isViewer: m.userId === user.id,
                 impact: impacts[m.membershipId] ?? null,
+                currency: trip.currency,
             }))}
+            currencySection={
+                <TripCurrencySection
+                    tripId={trip.id}
+                    currency={trip.currency}
+                    canEdit={viewerIsOrganizer}
+                    lockedBy={recorded.total > 0 ? describeRecordedAmounts(recorded) : null}
+                />
+            }
         />
         {viewerIsOrganizer && (
             <div className="mt-6">

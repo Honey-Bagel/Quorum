@@ -225,6 +225,7 @@ export default async function TripOverviewPage({
                     quorum={quorum.view}
                     shortfallIsAttributable={quorum.shortfallIsAttributable}
                     cost={cost}
+                    currency={trip.currency}
                     memberCount={members.length}
                     windowRange={
                         window
@@ -251,7 +252,7 @@ export default async function TripOverviewPage({
                 )}
 
                 <div className="grid gap-6 content-start">
-                    <CostPerPersonCard tripId={trip.id} cost={cost} />
+                    <CostPerPersonCard tripId={trip.id} cost={cost} currency={trip.currency} />
                     <UpcomingCard tripId={trip.id} activities={upcoming} />
                 </div>
             </div>

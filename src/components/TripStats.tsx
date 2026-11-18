@@ -47,6 +47,7 @@ export function TripStats({
     deadline,
     windowRange,
     memberCount,
+    currency = "USD",
 }: {
     tripId: string;
     timeline: TimelineModel | null;
@@ -58,6 +59,8 @@ export function TripStats({
     /** "Fri 2:00pm — Sun 11:00am", pre-formatted in the destination zone. */
     windowRange: string | null;
     memberCount: number;
+    /** The trip's currency, for the cost-spread figure. */
+    currency?: string;
 }) {
     return (
         <section
@@ -76,7 +79,7 @@ export function TripStats({
                 rosterSize={memberCount}
                 shortfallIsAttributable={shortfallIsAttributable}
             />
-            <CostSpreadCard tripId={tripId} cost={cost} />
+            <CostSpreadCard tripId={tripId} cost={cost} currency={currency} />
             <DeadlineCard tripId={tripId} deadline={deadline} />
         </section>
     );
@@ -206,7 +209,15 @@ function EveryoneHereCard({
  * so it says explicitly when the figure is still partial rather than letting an
  * incomplete spread pass as the real one.
  */
-function CostSpreadCard({ tripId, cost }: { tripId: string; cost: CostModel }) {
+function CostSpreadCard({
+    tripId,
+    cost,
+    currency,
+}: {
+    tripId: string;
+    cost: CostModel;
+    currency: string;
+}) {
     const incomplete = cost.incompleteNames.length > 0;
 
     return (
@@ -218,7 +229,7 @@ function CostSpreadCard({ tripId, cost }: { tripId: string; cost: CostModel }) {
             {cost.hasAnyCost ? (
                 <>
                     <p className="q-stat-figure mt-2.5 tabular">
-                        {money(cost.spreadCents, { compact: true })}
+                        {money(cost.spreadCents, { compact: true, currency })}
                     </p>
                     {incomplete ? (
                         <p className="q-caption mt-1.5 flex items-start gap-1.5">

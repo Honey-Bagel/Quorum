@@ -19,6 +19,7 @@ import { activityIconName } from "@/lib/activity-kinds";
 import { getTripContext } from "@/lib/trips";
 import { loadActivityPlaces } from "@/lib/places/map-data";
 import { inZone, money, zoneAbbrev } from "@/lib/format";
+import { minorToInput } from "@/lib/money";
 import { ActivitiesScreen, type ActivityView } from "@/components/ActivitiesScreen";
 
 export const metadata = { title: "Activities" };
@@ -62,8 +63,11 @@ export default async function ActivitiesPage({
         placeId: places.byActivity[a.id]?.placeId ?? null,
         placeLat: places.byActivity[a.id]?.lat ?? null,
         placeLng: places.byActivity[a.id]?.lng ?? null,
-        costLabel: typeof a.estimatedCostCents === "number" ? money(a.estimatedCostCents) : null,
-        expenseLabel: expenseLabel(a),
+        costLabel:
+            typeof a.estimatedCostCents === "number"
+                ? money(a.estimatedCostCents, { currency: trip.currency })
+                : null,
+        expenseLabel: expenseLabel(a, trip.currency),
         proposedByName: a.proposedByName,
         proposedByMe: a.proposedById === result.viewerUserId,
         going: a.rsvps
@@ -81,10 +85,7 @@ export default async function ActivitiesPage({
         editDate: a.startsAtUtc ? inZone(a.startsAtUtc, zone, "yyyy-MM-dd") : "",
         editStartTime: a.startsAtUtc ? inZone(a.startsAtUtc, zone, "HH:mm") : "",
         editEndTime: a.endsAtUtc ? inZone(a.endsAtUtc, zone, "HH:mm") : "",
-        editCost:
-            typeof a.estimatedCostCents === "number"
-                ? (a.estimatedCostCents / 100).toFixed(2)
-                : "",
+        editCost: minorToInput(a.estimatedCostCents, trip.currency),
     }));
 
     return (
@@ -124,10 +125,13 @@ export default async function ActivitiesPage({
  * What the card says about the activity's expense, or null when it has none
  * and is not going to — a proposal, or an activity with no cost.
  */
-function expenseLabel(a: Awaited<ReturnType<typeof listActivities>>["rows"][number]) {
+function expenseLabel(
+    a: Awaited<ReturnType<typeof listActivities>>["rows"][number],
+    currency: string,
+) {
     if (a.linkedExpense) {
         const n = a.linkedExpense.shareCount;
-        return `${money(a.linkedExpense.amountCents)} in expenses, split ${n} ${
+        return `${money(a.linkedExpense.amountCents, { currency })} in expenses, split ${n} ${
             n === 1 ? "way" : "ways"
         }`;
     }

@@ -1,13 +1,16 @@
 "use server";
 
 /**
- * Balance writes — one action: applying a rebalance to the expense weights.
+ * Balance writes: applying a rebalance to the expense weights, and recording
+ * (or undoing) a payment between two members.
  *
- * Settle-up itself writes nothing. There is no `settlements` table and the
- * comp has no "mark as paid" control, so who-owes-whom is a derived view that
- * recomputes from the expense rows every time. This file exists only because
  * "Apply to expenses" turns a previewed dial position into real
- * `expense_shares.weight` values.
+ * `expense_shares.weight` values and stamps `trips.lastRebalancedAt`, so the
+ * screen can say when expenses were added after it.
+ *
+ * Recorded payments go to `settlements`, a separate ledger. Settle-up
+ * subtracts them from the debts the shares imply; the burden never reads
+ * them (invariant 3 — a payment is not a share).
  *
  * Invariant 5: this is a POST endpoint reachable without ever loading the
  * page, so it runs `requireMembership(tripId)` itself and re-checks that every
@@ -29,8 +32,12 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { expenseShares, expenses } from "@/db/schema";
+import { expenseShares, expenses, memberships, settlements, trips, users } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
+import { money } from "@/lib/format";
+import { parseAmountToMinor } from "@/lib/money";
+import { writeSystemCard } from "@/lib/messages";
+import { rateLimit, rateLimitMessage, HOUR } from "@/lib/rate-limit";
 import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
 import { listJourneys } from "@/lib/journeys";
 import { listLodging, lodgingCentsByMember } from "@/lib/lodging";
@@ -149,6 +156,7 @@ export async function applyRebalance(
     // divided by the new dial and some by the old, which is a division nobody
     // chose and no screen would explain.
     await db.transaction(async (tx) => {
+        await tx.update(trips).set({ lastRebalancedAt: new Date() }).where(eq(trips.id, tripId));
         for (const w of writes) {
             await tx
                 .update(expenseShares)
@@ -202,19 +210,185 @@ export async function resetWeights(
         return { error: "There are no shared expenses to reset." };
     }
 
-    await db
-        .update(expenseShares)
-        .set({ weight: 1 })
-        .where(
-            inArray(
-                expenseShares.expenseId,
-                owned.map((e) => e.id),
-            ),
-        );
+    await db.transaction(async (tx) => {
+        await tx
+            .update(expenseShares)
+            .set({ weight: 1 })
+            .where(
+                inArray(
+                    expenseShares.expenseId,
+                    owned.map((e) => e.id),
+                ),
+            );
+        // No rebalance is in effect any more, so nothing can drift from one.
+        await tx.update(trips).set({ lastRebalancedAt: null }).where(eq(trips.id, tripId));
+    });
 
     revalidatePath(`/trips/${tripId}/balance`);
     revalidatePath(`/trips/${tripId}/expenses`);
     revalidatePath(`/trips/${tripId}`);
 
     return { ok: true, changed: owned.length };
+}
+
+/* --- Recorded payments ------------------------------------------------------ */
+
+export interface SettlementState {
+    error?: string;
+    fieldErrors?: Record<string, string>;
+    values?: Record<string, string>;
+    ok?: boolean;
+}
+
+const SettlementSchema = z.object({
+    fromUserId: z.string().uuid("Pick who paid."),
+    toUserId: z.string().uuid("Pick who they paid."),
+    amount: z.string().trim().min(1, "Enter an amount."),
+    note: z.string().trim().max(200, "Keep the note under 200 characters.").optional().or(z.literal("")),
+});
+
+/**
+ * Record that one member paid another outside the app.
+ *
+ * Used by both "Mark as paid" on a settle-up transfer (which posts that
+ * transfer's exact amount) and the "Record a payment" form. Any member may
+ * record a payment between any two members — the group keeps one ledger, and
+ * the chat card says who recorded it.
+ *
+ * Validated against this trip: both people must be on the roster, they must
+ * be two different people, and the amount must be above zero in the trip's
+ * currency. An amount larger than the open debt is allowed — that is a real
+ * over-payment, and settle-up then shows the difference owed back.
+ */
+export async function recordSettlement(
+    tripId: string,
+    _prev: SettlementState,
+    formData: FormData,
+): Promise<SettlementState> {
+    const { user } = await requireMembership(tripId);
+
+    const raw = {
+        fromUserId: String(formData.get("fromUserId") ?? ""),
+        toUserId: String(formData.get("toUserId") ?? ""),
+        amount: String(formData.get("amount") ?? ""),
+        note: String(formData.get("note") ?? ""),
+    };
+
+    const parsed = SettlementSchema.safeParse(raw);
+    if (!parsed.success) {
+        const fieldErrors: Record<string, string> = {};
+        for (const issue of parsed.error.issues) {
+            const key = String(issue.path[0] ?? "form");
+            fieldErrors[key] ??= issue.message;
+        }
+        return { fieldErrors, values: raw };
+    }
+
+    const v = parsed.data;
+
+    if (v.fromUserId === v.toUserId) {
+        return { fieldErrors: { toUserId: "Pick two different people." }, values: raw };
+    }
+
+    const [trip] = await db
+        .select({ currency: trips.currency })
+        .from(trips)
+        .where(eq(trips.id, tripId));
+    if (!trip) return { error: "Trip not found." };
+
+    const cents = parseAmountToMinor(v.amount, trip.currency);
+    if (cents === "invalid" || cents === null) {
+        return {
+            fieldErrors: { amount: `Enter an amount in ${trip.currency}, like ${money(4250, { currency: trip.currency })}.` },
+            values: raw,
+        };
+    }
+    if (cents <= 0) {
+        return { fieldErrors: { amount: "Enter an amount greater than zero." }, values: raw };
+    }
+
+    // Both ends must be on this trip's roster: a valid uuid from elsewhere
+    // must not be able to appear in this trip's ledger.
+    const people = await db
+        .select({ userId: memberships.userId, displayName: users.displayName })
+        .from(memberships)
+        .innerJoin(users, eq(users.id, memberships.userId))
+        .where(
+            and(
+                eq(memberships.tripId, tripId),
+                inArray(memberships.userId, [v.fromUserId, v.toUserId]),
+            ),
+        );
+
+    const nameOf = new Map(people.map((p) => [p.userId, p.displayName]));
+    if (!nameOf.has(v.fromUserId) || !nameOf.has(v.toUserId)) {
+        return { error: "Both people have to be on this trip.", values: raw };
+    }
+
+    // Each payment writes a chat card the whole group sees, so it is a
+    // fan-out worth bounding. Fails open, like every caller of `rateLimit`.
+    const rl = await rateLimit(`settle:${user.id}`, { limit: 60, windowMs: HOUR });
+    if (!rl.ok) return { error: rateLimitMessage(rl), values: raw };
+
+    await db
+        .insert(settlements)
+        .values({
+            tripId,
+            fromUserId: v.fromUserId,
+            toUserId: v.toUserId,
+            amountCents: cents,
+            note: v.note || null,
+            recordedBy: user.id,
+        });
+
+    // The app reports; it does not editorialize. Best-effort — the payment is
+    // already recorded, and a failed card must not fail it. No dedupe window:
+    // two identical payments a minute apart are two payments.
+    const first = (id: string) => firstWord(nameOf.get(id) ?? "Someone");
+    const amountLabel = money(cents, { currency: trip.currency });
+    const recorder = user.id === v.fromUserId || user.id === v.toUserId ? "" : ` (recorded by ${firstWord(user.displayName)})`;
+    await writeSystemCard({
+        tripId,
+        kind: "settlement",
+        body: `${first(v.fromUserId)} paid ${first(v.toUserId)} ${amountLabel}${v.note ? ` — ${v.note}` : ""}${recorder}.`,
+        dedupeWithinMs: 0,
+    });
+
+    revalidatePath(`/trips/${tripId}/balance`);
+    revalidatePath(`/trips/${tripId}/chat`);
+
+    return { ok: true };
+}
+
+/**
+ * Undo a recorded payment, scoped to this trip.
+ *
+ * Any member may undo, as any member may record. The chat card it produced
+ * stays: it is a record of what was said at the time, and the thread is not
+ * rewritten after the fact.
+ */
+export async function deleteSettlement(
+    tripId: string,
+    _prev: SettlementState,
+    formData: FormData,
+): Promise<SettlementState> {
+    await requireMembership(tripId);
+
+    const settlementId = String(formData.get("settlementId") ?? "");
+    if (!z.string().uuid().safeParse(settlementId).success) return { error: "Nothing to remove." };
+
+    const removed = await db
+        .delete(settlements)
+        .where(and(eq(settlements.id, settlementId), eq(settlements.tripId, tripId)))
+        .returning({ id: settlements.id });
+
+    if (removed.length === 0) return { error: "That payment was already removed." };
+
+    revalidatePath(`/trips/${tripId}/balance`);
+
+    return { ok: true };
+}
+
+function firstWord(name: string): string {
+    return name.trim().split(/\s+/)[0] || name;
 }

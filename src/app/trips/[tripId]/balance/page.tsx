@@ -17,6 +17,11 @@
  * Invariant 5: the layout already ran `requireMembership`, and every read here
  * runs it again through its own data function rather than trusting the caller.
  *
+ * Settlements cross the same seam: `settlements` rows store user ids, and
+ * `toSettlementInputs(rows, roster)` maps them to membership ids before they
+ * reach `simplifyDebts`. They change settle-up only — the burden is built from
+ * the expenses alone.
+ *
  * The comp's header comment points `SettleUpList` at `lib/settle.ts`. That file
  * does not exist and should not: `simplifyDebts` lives in `burden.ts` beside
  * `computeBurden` precisely so the two cannot drift, which is what invariant 3
@@ -27,7 +32,9 @@ import { getTripContext } from "@/lib/trips";
 import { listJourneys } from "@/lib/journeys";
 import { listLodging, lodgingCentsByMember, lodgingUnreported } from "@/lib/lodging";
 import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
-import { buildBalanceModel } from "@/lib/balance";
+import { buildBalanceModel, countSinceRebalance, toSettlementInputs } from "@/lib/balance";
+import { listPayHandles, listSettlements } from "@/lib/settlements";
+import { inZone } from "@/lib/format";
 import type { MemberCostInput } from "@/lib/burden";
 import { BalanceScreen } from "@/components/BalanceScreen";
 
@@ -45,12 +52,22 @@ export default async function BalancePage({
         { journeys },
         { rows: lodgingRows },
         { rows: expenseRows, roster },
+        settlementRows,
+        payHandles,
     ] = await Promise.all([
         getTripContext(tripId),
         listJourneys(tripId),
         listLodging(tripId),
         listExpenses(tripId),
+        listSettlements(tripId),
+        listPayHandles(tripId),
     ]);
+
+    const zone = trip.destinationTimezone;
+    const driftCount = countSinceRebalance(
+        expenseRows.map((e) => e.createdAt),
+        trip.lastRebalancedAt,
+    );
 
     const journeyByMember = new Map(journeys.map((j) => [j.membershipId, j]));
     const lodgingCents = lodgingCentsByMember(lodgingRows);
@@ -81,6 +98,24 @@ export default async function BalancePage({
                     unreportedLodging.has(m.membershipId),
             )
             .map((m) => m.displayName.trim().split(/\s+/)[0] || m.displayName),
+        currency: trip.currency,
+        tripName: trip.name,
+        // Dates are formatted here, in the trip's zone (invariant 2), so the
+        // client only ever prints strings.
+        settlements: toSettlementInputs(settlementRows, roster).map((s) => ({
+            id: s.id,
+            fromMemberId: s.fromMemberId,
+            toMemberId: s.toMemberId,
+            amountCents: s.amountCents,
+            note: s.note,
+            recordedByName: s.recordedByName,
+            dateLabel: inZone(s.createdAt, zone, "d MMM"),
+        })),
+        payHandles,
+        drift:
+            trip.lastRebalancedAt && driftCount > 0
+                ? { count: driftCount, sinceLabel: inZone(trip.lastRebalancedAt, zone, "d MMM") }
+                : null,
     });
 
     return <BalanceScreen tripId={trip.id} model={model} />;

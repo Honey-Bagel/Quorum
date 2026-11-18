@@ -48,7 +48,13 @@ export interface ExpenseRow {
     description: string;
     category: string | null;
     amountCents: number;
+    /** Set when entered in another currency: the amount as typed, its code, the rate applied. */
+    originalAmountMinor: number | null;
+    originalCurrency: string | null;
+    fxRate: string | null;
     occurredAt: Date;
+    /** When it was logged — the balance screen compares this to the last rebalance. */
+    createdAt: Date;
     payerId: string;
     /** Set while a confirmed activity keeps this expense in step with its RSVPs. */
     activityId: string | null;
@@ -96,7 +102,11 @@ export async function listExpenses(tripId: string) {
             description: expenses.description,
             category: expenses.category,
             amountCents: expenses.amountCents,
+            originalAmountMinor: expenses.originalAmountMinor,
+            originalCurrency: expenses.originalCurrency,
+            fxRate: expenses.fxRate,
             occurredAt: expenses.occurredAt,
+            createdAt: expenses.createdAt,
             payerId: expenses.payerId,
             activityId: expenses.activityId,
         })
@@ -160,7 +170,11 @@ export async function listExpenses(tripId: string) {
             description: e.description,
             category: e.category,
             amountCents: e.amountCents,
+            originalAmountMinor: e.originalAmountMinor,
+            originalCurrency: e.originalCurrency,
+            fxRate: e.fxRate,
             occurredAt: e.occurredAt,
+            createdAt: e.createdAt,
             payerId: e.payerId,
             activityId: e.activityId,
             payerName: payer?.displayName ?? "Former member",

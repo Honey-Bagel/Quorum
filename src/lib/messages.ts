@@ -30,7 +30,12 @@ import { inZone } from "./format";
 import { broadcastChatChanged } from "./realtime";
 
 /** The system kinds the app emits. Mirrors the strings in the schema comment. */
-export type SystemKind = "quorum_met" | "overlap_shrink" | "deadline" | "dates_set";
+export type SystemKind =
+    | "quorum_met"
+    | "overlap_shrink"
+    | "deadline"
+    | "dates_set"
+    | "settlement";
 
 /** What an inline item card points at. */
 export type RefType = "activity" | "expense";

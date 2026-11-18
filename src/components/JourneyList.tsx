@@ -44,6 +44,10 @@ export interface JourneyView {
     arrival: LegView | null;
     departure: LegView | null;
     totalCostCents: number | null;
+    /** The trip's currency, which `totalCostCents` is in. */
+    currency: string;
+    /** "¥12,000 · converted at 0.0067" when a leg was entered in another currency. */
+    costNote: string | null;
     missingCost: boolean;
 }
 
@@ -89,6 +93,7 @@ export function JourneyList({
     defaultTimezone,
     viewerMembershipId,
     whatIf,
+    currency = "USD",
 }: {
     whatIf?: WhatIfData;
     tripId: string;
@@ -97,6 +102,8 @@ export function JourneyList({
     timezones: { value: string; label: string }[];
     defaultTimezone: string;
     viewerMembershipId: string;
+    /** The trip's base currency, which the cost field defaults to. */
+    currency?: string;
 }) {
     const [filter, setFilter] = useState<Filter>("all");
     // PHASE 5: the comp's sort control, deliberately deferred from week 3.
@@ -399,6 +406,7 @@ export function JourneyList({
                 whatIf={whatIf}
                 viewerMembershipId={viewerMembershipId}
                 previewOnly={dialog.previewOnly}
+                tripCurrency={currency}
             />
         </>
     );
@@ -523,9 +531,16 @@ function JourneyRowView({
                         Add cost
                     </button>
                 ) : (
-                    <span className="text-[14px] font-medium tabular">
-                        {money(j.totalCostCents)}
-                    </span>
+                    <>
+                        <span className="text-[14px] font-medium tabular">
+                            {money(j.totalCostCents, { currency: j.currency })}
+                        </span>
+                        {j.costNote && (
+                            <span className="block text-[12px] text-[var(--text-muted)] tabular">
+                                {j.costNote}
+                            </span>
+                        )}
+                    </>
                 )}
             </td>
 
@@ -593,9 +608,16 @@ function JourneyCard({
                             cost
                         </span>
                     ) : (
-                        <span className="text-[15px] font-semibold tabular">
-                            {money(j.totalCostCents)}
-                        </span>
+                        <>
+                            <span className="block text-[15px] font-semibold tabular">
+                                {money(j.totalCostCents, { currency: j.currency })}
+                            </span>
+                            {j.costNote && (
+                                <span className="block text-[12px] text-[var(--text-muted)] tabular">
+                                    {j.costNote}
+                                </span>
+                            )}
+                        </>
                     )}
                 </div>
             </div>

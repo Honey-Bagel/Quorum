@@ -19,9 +19,10 @@
  * where the thumb sits. The preview's deltas are a live region.
  */
 
-import { useActionState, useId } from "react";
+import { useActionState, useId, type Ref } from "react";
 import { ArrowRight, Scale } from "lucide-react";
 import { money } from "@/lib/format";
+import { minorUnitDigits } from "@/lib/money";
 import { REBALANCE_STOPS, firstNameOf, type BalancePerson } from "@/lib/balance";
 import type { RebalancePreview } from "@/lib/rebalance";
 import {
@@ -41,6 +42,8 @@ export function RebalancePanel({
     people,
     canRebalance,
     reason,
+    currency,
+    dialRef,
 }: {
     tripId: string;
     /** Index into REBALANCE_STOPS — the range input is a three-position dial. */
@@ -53,6 +56,10 @@ export function RebalancePanel({
     canRebalance: boolean;
     /** Why the panel is inert, when it is. */
     reason: string | null;
+    /** The trip's currency — every figure here is in its minor units. */
+    currency: string;
+    /** Lets the drift notice move focus to the dial. */
+    dialRef?: Ref<HTMLInputElement>;
 }) {
     const sliderId = useId();
     const noteId = useId();
@@ -65,7 +72,7 @@ export function RebalancePanel({
 
     const stop = REBALANCE_STOPS[stopIndex] ?? REBALANCE_STOPS[0];
     const previewSpread = preview?.result.spreadCents ?? currentSpreadCents;
-    const deltas = preview ? describeDeltas(preview, people) : [];
+    const deltas = preview ? describeDeltas(preview, people, currency) : [];
 
     const state = applyState.error ? applyState : resetState;
     const pending = applying || resetting;
@@ -92,13 +99,14 @@ export function RebalancePanel({
                         <input
                             type="range"
                             id={sliderId}
+                            ref={dialRef}
                             className="q-range"
                             min={0}
                             max={REBALANCE_STOPS.length - 1}
                             step={1}
                             value={stopIndex}
                             aria-describedby={noteId}
-                            aria-valuetext={`${stop.label}, spread ${money(previewSpread)}`}
+                            aria-valuetext={`${stop.label}, spread ${money(previewSpread, { currency })}`}
                             onChange={(e) => onStopChange(Number(e.target.value))}
                         />
 
@@ -126,17 +134,17 @@ export function RebalancePanel({
                                 Spread
                             </span>
                             <span className="q-stat-figure tabular">
-                                {money(currentSpreadCents)}
+                                {money(currentSpreadCents, { currency })}
                             </span>
                             <span className="text-[var(--text-muted)]" aria-hidden="true">
                                 <ArrowRight size={20} strokeWidth={1.75} />
                             </span>
                             <span className="q-stat-figure text-[var(--primary)] tabular">
-                                {money(previewSpread)}
+                                {money(previewSpread, { currency })}
                             </span>
                             <span className="q-sr-only">
-                                Spread goes from {money(currentSpreadCents)} to{" "}
-                                {money(previewSpread)}.
+                                Spread goes from {money(currentSpreadCents, { currency })} to{" "}
+                                {money(previewSpread, { currency })}.
                             </span>
                         </div>
 
@@ -216,16 +224,22 @@ export function RebalancePanel({
  * a list of every member would be a table, not a caption. Ordering is by size
  * so the sentence leads with what actually moved.
  */
-function describeDeltas(preview: RebalancePreview, people: Map<string, BalancePerson>): string[] {
+function describeDeltas(
+    preview: RebalancePreview,
+    people: Map<string, BalancePerson>,
+    currency: string,
+): string[] {
+    const oneUnit = 10 ** minorUnitDigits(currency);
     const entries = Object.entries(preview.deltas)
-        // A movement under a dollar is rounding, not a decision worth reporting.
-        .filter(([, cents]) => Math.abs(cents) >= 100)
+        // A movement under one whole unit of the currency (a dollar, a euro,
+        // a yen) is rounding, not a decision worth reporting.
+        .filter(([, cents]) => Math.abs(cents) >= oneUnit)
         .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
         .slice(0, 2);
 
     return entries.map(([membershipId, cents]) => {
         const name = people.get(membershipId)?.firstName ?? firstNameOf("Member");
         const direction = cents < 0 ? "less" : "more";
-        return `${name} pays ${money(Math.abs(cents))} ${direction}`;
+        return `${name} pays ${money(Math.abs(cents), { currency })} ${direction}`;
     });
 }

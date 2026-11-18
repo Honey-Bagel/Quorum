@@ -9,8 +9,9 @@
  * `requireMembership` on the tripId itself (invariant 5). The trip layout
  * having done that check is not enough.
  *
- * Invariant 1: cost arrives from the form as dollars and is converted to
- * integer cents exactly once, here at the boundary.
+ * Invariant 1: cost arrives from the form as typed, in the currency the leg
+ * was priced in, and becomes integer minor units of the trip's currency
+ * exactly once, here at the boundary (`toTripCurrency`).
  *
  * Invariant 4: `extractConfirmation` returns a candidate and nothing more.
  * `parseConfirmation` below hands that candidate straight back to the UI for a
@@ -28,7 +29,9 @@ import { track } from "@/lib/analytics";
 import { writeSystemCard } from "@/lib/messages";
 import { notifyTrip } from "@/lib/notify";
 import { requireMembership } from "@/lib/auth";
-import { parseDollarsToCents } from "@/lib/money";
+import { inZone } from "@/lib/format";
+import { readCurrencyField } from "@/lib/currency-entry";
+import { toTripCurrency } from "@/lib/fx";
 import { extractConfirmation, ExtractionError, toUtcInstant } from "@/lib/extract";
 import { compareWindows, type Presence } from "@/lib/overlap";
 import { listJourneys, presencesOf } from "@/lib/journeys";
@@ -65,6 +68,7 @@ const SegmentSchema = z.object({
     carrier: z.string().trim().max(120).optional().or(z.literal("")),
     confirmationCode: z.string().trim().max(60).optional().or(z.literal("")),
     cost: z.string().optional().or(z.literal("")),
+    currency: z.string().max(3).optional().or(z.literal("")),
     parsedFromText: z.string().optional().or(z.literal("")),
 });
 
@@ -95,6 +99,7 @@ export async function saveSegment(
         carrier: String(formData.get("carrier") ?? ""),
         confirmationCode: String(formData.get("confirmationCode") ?? ""),
         cost: String(formData.get("cost") ?? ""),
+        currency: String(formData.get("currency") ?? ""),
         parsedFromText: String(formData.get("parsedFromText") ?? ""),
     };
 
@@ -129,9 +134,72 @@ export async function saveSegment(
         return { fieldErrors: { date: "That is not a real date and time." }, values: raw };
     }
 
-    const cents = parseDollarsToCents(v.cost ?? "");
-    if (cents === "invalid") {
-        return { fieldErrors: { cost: "Enter an amount like 612.40." }, values: raw };
+    // The cost is typed in whatever currency the leg was priced in and
+    // stored in the trip's (see `money.ts`). Blank means "not reported yet",
+    // which is distinct from zero and needs no conversion at all.
+    const [trip] = await db
+        .select({ currency: trips.currency })
+        .from(trips)
+        .where(eq(trips.id, tripId));
+    const tripCurrency = trip?.currency ?? "USD";
+
+    const currency = readCurrencyField(v.currency ?? "", tripCurrency);
+    if (!currency) {
+        return { fieldErrors: { currency: "Pick a currency from the list." }, values: raw };
+    }
+
+    let cost: {
+        costCents: number | null;
+        originalCostMinor: number | null;
+        originalCurrency: string | null;
+        fxRate: string | null;
+    } = { costCents: null, originalCostMinor: null, originalCurrency: null, fxRate: null };
+
+    if ((v.cost ?? "").trim()) {
+        // An edit that leaves amount, currency and date alone keeps the rate
+        // it was saved at rather than fetching a new one.
+        const [previous] = v.segmentId
+            ? await db
+                  .select({
+                      originalCostMinor: segments.originalCostMinor,
+                      originalCurrency: segments.originalCurrency,
+                      fxRate: segments.fxRate,
+                      datetimeUtc: segments.datetimeUtc,
+                  })
+                  .from(segments)
+                  .where(
+                      and(
+                          eq(segments.id, v.segmentId),
+                          eq(segments.membershipId, v.membershipId),
+                      ),
+                  )
+            : [];
+
+        const converted = await toTripCurrency({
+            input: v.cost ?? "",
+            currency,
+            tripCurrency,
+            date: v.date,
+            previous: previous
+                ? {
+                      originalMinor: previous.originalCostMinor,
+                      originalCurrency: previous.originalCurrency,
+                      fxRate: previous.fxRate,
+                      date: inZone(previous.datetimeUtc, v.timezone, "yyyy-MM-dd"),
+                  }
+                : null,
+        });
+
+        if (!converted.ok) {
+            return { fieldErrors: { cost: converted.error }, values: raw };
+        }
+
+        cost = {
+            costCents: converted.cents,
+            originalCostMinor: converted.originalMinor,
+            originalCurrency: converted.originalCurrency,
+            fxRate: converted.fxRate,
+        };
     }
 
     // Snapshot the window before the write so the banner can report a shrink.
@@ -145,7 +213,7 @@ export async function saveSegment(
         destination: v.destination || null,
         carrier: v.carrier || null,
         confirmationCode: v.confirmationCode || null,
-        costCents: cents,
+        ...cost,
         parsedFromText: v.parsedFromText || null,
         ...originCoordinates(v.origin),
     };

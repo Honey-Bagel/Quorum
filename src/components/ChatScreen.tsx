@@ -41,6 +41,7 @@ import {
     CalendarCheck,
     Check,
     CircleAlert,
+    HandCoins,
     Receipt,
     Scale,
     Send,
@@ -478,6 +479,12 @@ const SYSTEM_META: Record<
         title: "Trip dates set",
         href: (t) => `/trips/${t}/dates`,
         action: "See the poll",
+    },
+    settlement: {
+        icon: HandCoins,
+        title: "Payment recorded",
+        href: (t) => `/trips/${t}/balance`,
+        action: "See the balance",
     },
 };
 

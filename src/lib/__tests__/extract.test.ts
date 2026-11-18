@@ -122,6 +122,35 @@ describe("extractionResultSchema", () => {
         expect(result.success).toBe(true);
     });
 
+    it("carries the fare's currency, normalised, and tolerates a bad one", () => {
+        const parse = (currency: unknown) =>
+            extractionResultSchema.parse({
+                documentType: "flight",
+                segments: [
+                    {
+                        kind: "arrival",
+                        localDateTime: null,
+                        ianaTimezone: null,
+                        origin: null,
+                        destination: null,
+                        carrier: null,
+                        confirmationCode: null,
+                        costCents: 12_000,
+                        currency,
+                    },
+                ],
+                uncertainFields: [],
+                notes: null,
+            }).segments[0].currency;
+
+        expect(parse("JPY")).toBe("JPY");
+        expect(parse(" eur ")).toBe("EUR");
+        expect(parse("yen")).toBe("YEN");
+        expect(parse("¥")).toBeNull();
+        expect(parse(null)).toBeNull();
+        expect(parse(undefined)).toBeNull();
+    });
+
     it("rejects a fractional cost — money must be integer cents", () => {
         const result = extractionResultSchema.safeParse({
             documentType: "flight",

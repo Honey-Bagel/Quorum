@@ -8,9 +8,8 @@
  * scopes the lookup by trip. A valid uuid from another trip must not be
  * writable here.
  *
- * Invariant 1: the estimated cost arrives as dollars and becomes integer cents
- * exactly once, through `parseDollarsToCents` — the same boundary the journey,
- * lodging and expense actions use.
+ * Invariant 1: the estimated cost arrives as typed, in the trip's currency,
+ * and becomes integer minor units exactly once, through `parseAmountToMinor`.
  *
  * Invariant 2: times arrive as a date and a time in the trip's destination
  * zone and become UTC instants through `fromZonedParts`. The form asks "7pm
@@ -39,8 +38,8 @@ import { requireMembership } from "@/lib/auth";
 import { notifyTrip } from "@/lib/notify";
 import { activityInTrip, syncActivityExpense } from "@/lib/activities";
 import { addCalendarDays, fromZonedParts, inZone } from "@/lib/format";
-import { parseDollarsToCents } from "@/lib/money";
 import { placeFieldsFromForm } from "@/lib/places/parse";
+import { parseAmountToMinor } from "@/lib/money";
 import { trips } from "@/db/schema";
 
 export interface ActivityFormState {
@@ -127,15 +126,17 @@ export async function saveActivity(
 
     const v = parsed.data;
 
-    const cents = parseDollarsToCents(v.cost ?? "");
+    const [trip] = await db
+        .select({ zone: trips.destinationTimezone, currency: trips.currency })
+        .from(trips)
+        .where(eq(trips.id, tripId));
+
+    // The estimate is in the trip's currency, in that currency's own minor
+    // units (whole yen for a JPY trip), like every other amount on the trip.
+    const cents = parseAmountToMinor(v.cost ?? "", trip?.currency ?? "USD");
     if (cents === "invalid") {
         return { fieldErrors: { cost: "Enter an amount like 40.00." }, values: raw };
     }
-
-    const [trip] = await db
-        .select({ zone: trips.destinationTimezone })
-        .from(trips)
-        .where(eq(trips.id, tripId));
 
     if (!trip) return { error: "Trip not found.", values: raw };
 
