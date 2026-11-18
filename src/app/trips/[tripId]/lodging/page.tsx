@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { trips } from "@/db/schema";
 import { listLodging } from "@/lib/lodging";
+import { loadLodgingPlaces } from "@/lib/places/map-data";
 import { LodgingList, type LodgingView } from "@/components/LodgingList";
 
 export const metadata = { title: "Lodging" };
@@ -21,12 +22,13 @@ export default async function LodgingPage({
 }) {
     const { tripId } = await params;
 
-    const [{ user, rows }, [trip]] = await Promise.all([
+    const [{ user, rows }, [trip], places] = await Promise.all([
         listLodging(tripId),
         db
             .select({ startDate: trips.startDate, endDate: trips.endDate })
             .from(trips)
             .where(eq(trips.id, tripId)),
+        loadLodgingPlaces(tripId),
     ]);
 
     const views: LodgingView[] = rows.map((r) => ({
@@ -41,6 +43,7 @@ export default async function LodgingPage({
                   costCents: r.lodging.costCents,
                   nights: r.lodging.nights,
                   notes: r.lodging.notes,
+                  ...places.byMembership[r.membershipId],
               }
             : null,
     }));
@@ -49,6 +52,7 @@ export default async function LodgingPage({
         <LodgingList
             tripId={tripId}
             rows={views}
+            bias={places.destination}
             nightsHint={nightsBetween(trip?.startDate ?? null, trip?.endDate ?? null)}
         />
     );

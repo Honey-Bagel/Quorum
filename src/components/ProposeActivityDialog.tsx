@@ -7,9 +7,8 @@
  * `q-scrim`/`q-modal`, focus trap, Escape to close, state seeded once because
  * the parent keys the component rather than syncing props in an effect.
  *
- * Place is free text. `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` is blank and staying
- * blank (PLAN.md decision 2), and the schema's `placeId`/`placeLat`/`placeLng`
- * are nullable, so autocomplete layers on later with no migration.
+ * Place is a `PlacePicker`: Google Places autocomplete when a key is set, a
+ * plain text field when not. Either way the action sees the same fields.
  *
  * Invariant 6: the dialog's window warning is an icon and a sentence. It does
  * not block the save — an activity outside the window is a legitimate thing to
@@ -25,6 +24,7 @@ import {
 } from "@/app/trips/[tripId]/activities/actions";
 import { ACTIVITY_STATUSES } from "@/lib/activity-kinds";
 import type { ActivityView } from "@/components/ActivitiesScreen";
+import { PlacePicker } from "@/components/places/PlacePicker";
 
 const EMPTY: ActivityFormState = {};
 
@@ -33,6 +33,7 @@ export function ProposeActivityDialog({
     activity,
     viewerIsOrganizer,
     zoneLabel,
+    bias,
     onClose,
 }: {
     tripId: string;
@@ -40,6 +41,8 @@ export function ProposeActivityDialog({
     activity: ActivityView | null;
     viewerIsOrganizer: boolean;
     zoneLabel: string;
+    /** Trip destination, to bias place suggestions towards it. */
+    bias?: { lat: number; lng: number } | null;
     onClose: () => void;
 }) {
     const action = saveActivity.bind(null, tripId);
@@ -273,15 +276,22 @@ export function ProposeActivityDialog({
                                     (optional)
                                 </span>
                             </label>
-                            <input
+                            <PlacePicker
                                 id="activity-place"
                                 name="placeName"
-                                value={values.placeName}
-                                onChange={(e) =>
-                                    setValues((v) => ({ ...v, placeName: e.target.value }))
-                                }
+                                hiddenNames={{
+                                    placeId: "placeId",
+                                    lat: "placeLat",
+                                    lng: "placeLng",
+                                }}
+                                defaultValue={{
+                                    name: values.placeName,
+                                    placeId: activity?.placeId,
+                                    lat: activity?.placeLat,
+                                    lng: activity?.placeLng,
+                                }}
+                                bias={bias}
                                 placeholder="2832 SE Belmont St"
-                                className="q-input mt-1.5"
                             />
                         </div>
 

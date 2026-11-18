@@ -48,6 +48,9 @@ import {
 } from "lucide-react";
 import { AvatarStack } from "@/components/Avatar";
 import { ProposeActivityDialog } from "@/components/ProposeActivityDialog";
+import { ActivitiesMapView } from "@/components/places/ActivitiesMapView";
+import { mapsEnabled } from "@/lib/places/loader";
+import { mapsSearchUrl } from "@/lib/places/maps-links";
 import { RsvpControl, StatusControl, DeleteActivityButton } from "@/components/ActivityControls";
 import type { ActivityStatus, RsvpState, WindowFit } from "@/lib/activity-kinds";
 
@@ -60,6 +63,9 @@ export interface ActivityView {
     /** "Fri 25 Oct, 7:00pm — 9:00pm", or null when no time is set. */
     when: string | null;
     placeName: string | null;
+    placeId?: string | null;
+    placeLat?: number | null;
+    placeLng?: number | null;
     costLabel: string | null;
     /** "$120.00 in expenses, split 3 ways", when the activity feeds one. */
     expenseLabel: string | null;
@@ -108,14 +114,18 @@ export function ActivitiesScreen({
     viewerIsOrganizer,
     zoneLabel,
     strip,
+    destination,
 }: {
     tripId: string;
     activities: ActivityView[];
+    /** Trip destination coordinates, to bias place search; null when not picked. */
+    destination?: { lat: number; lng: number } | null;
     viewerIsOrganizer: boolean;
     zoneLabel: string;
     strip: StripModel | null;
 }) {
     const [filter, setFilter] = useState<Filter>("all");
+    const [view, setView] = useState<"list" | "map">("list");
     const [dialog, setDialog] = useState<{ open: boolean; edit: ActivityView | null; key: number }>(
         { open: false, edit: null, key: 0 },
     );
@@ -205,8 +215,27 @@ export function ActivitiesScreen({
                             </button>
                         ))}
                     </div>
+
+                    {/* Only offered when a map can actually render and something is pinned. */}
+                    {mapsEnabled() && visible.some((a) => a.placeLat != null) && (
+                        <div className="flex items-center gap-2.5" role="group" aria-label="View">
+                            {(["list", "map"] as const).map((m) => (
+                                <button
+                                    key={m}
+                                    type="button"
+                                    className="q-pill"
+                                    aria-pressed={view === m}
+                                    onClick={() => setView(m)}
+                                >
+                                    {m === "list" ? "List" : "Map"}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             )}
+
+            {view === "map" && <ActivitiesMapView activities={visible} />}
 
             {/* ===== OverlapStrip ===== */}
             {strip && (
@@ -218,7 +247,7 @@ export function ActivitiesScreen({
             )}
 
             {/* ===== Activity board ===== */}
-            <section aria-labelledby="board-heading">
+            <section aria-labelledby="board-heading" hidden={view === "map"}>
                 <h2 id="board-heading" className="q-sr-only">
                     Proposed and confirmed activities
                 </h2>
@@ -249,6 +278,7 @@ export function ActivitiesScreen({
                     activity={dialog.edit}
                     viewerIsOrganizer={viewerIsOrganizer}
                     zoneLabel={zoneLabel}
+                    bias={destination}
                     onClose={() => setDialog((d) => ({ ...d, open: false }))}
                 />
             )}
@@ -509,7 +539,37 @@ function ActivityCard({
                     )}
                 </MetaRow>
 
-                {a.placeName && <MetaRow icon={MapPin}>{a.placeName}</MetaRow>}
+                {a.placeName && (
+                    <MetaRow icon={MapPin}>
+                        {a.placeName}
+                        {mapsSearchUrl({
+                            name: a.placeName,
+                            placeId: a.placeId,
+                            lat: a.placeLat,
+                            lng: a.placeLng,
+                        }) && (
+                            <>
+                                {" · "}
+                                <a
+                                    href={
+                                        mapsSearchUrl({
+                                            name: a.placeName,
+                                            placeId: a.placeId,
+                                            lat: a.placeLat,
+                                            lng: a.placeLng,
+                                        }) ?? undefined
+                                    }
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline"
+                                >
+                                    Open in Maps
+                                    <span className="q-sr-only"> ({a.placeName})</span>
+                                </a>
+                            </>
+                        )}
+                    </MetaRow>
+                )}
 
                 {a.costLabel && (
                     <MetaRow icon={DollarSign}>

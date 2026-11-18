@@ -38,6 +38,7 @@ import { fromZonedParts, inZone } from "@/lib/format";
 import { generateInviteCode } from "@/lib/invite";
 import { deleteTripRows } from "@/lib/trip-lifecycle";
 import { isValidTimezone } from "@/lib/timezones";
+import { placeFieldsFromForm } from "@/lib/places/parse";
 
 export interface SettingsFormState {
     error?: string;
@@ -100,6 +101,9 @@ export async function saveTripSettings(
         endDate: String(formData.get("endDate") ?? ""),
         deadlineDate: String(formData.get("deadlineDate") ?? ""),
         deadlineTime: String(formData.get("deadlineTime") ?? ""),
+        destinationPlaceId: String(formData.get("destinationPlaceId") ?? ""),
+        destinationLat: String(formData.get("destinationLat") ?? ""),
+        destinationLng: String(formData.get("destinationLng") ?? ""),
     };
 
     const parsed = SettingsSchema.safeParse(raw);
@@ -113,6 +117,11 @@ export async function saveTripSettings(
     }
 
     const v = parsed.data;
+    const place = placeFieldsFromForm(formData, {
+        placeId: "destinationPlaceId",
+        lat: "destinationLat",
+        lng: "destinationLng",
+    });
 
     const [before] = await db
         .select({
@@ -145,6 +154,9 @@ export async function saveTripSettings(
             name: v.name,
             destination: v.destination,
             destinationTimezone: v.destinationTimezone,
+            destinationPlaceId: place.placeId,
+            destinationLat: place.lat,
+            destinationLng: place.lng,
             startDate: v.startDate || null,
             endDate: v.endDate || null,
             decisionDeadline,

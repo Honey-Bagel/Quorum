@@ -85,6 +85,9 @@ export default async function TripSettingsPage({
                 name: trip.name,
                 destination: trip.destination,
                 destinationTimezone: zone,
+                destinationPlaceId: trip.destinationPlaceId,
+                destinationLat: trip.destinationLat,
+                destinationLng: trip.destinationLng,
                 startDate: trip.startDate ?? "",
                 endDate: trip.endDate ?? "",
                 // Split into the two inputs the form shows, both read in the

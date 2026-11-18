@@ -33,6 +33,7 @@ import { extractConfirmation, ExtractionError, toUtcInstant } from "@/lib/extrac
 import { compareWindows, type Presence } from "@/lib/overlap";
 import { listJourneys, presencesOf } from "@/lib/journeys";
 import { isValidTimezone } from "@/lib/timezones";
+import { originCoordinates } from "@/lib/places/origin";
 import type { ExtractionResult } from "@/lib/extract";
 
 export interface SegmentFormState {
@@ -146,6 +147,7 @@ export async function saveSegment(
         confirmationCode: v.confirmationCode || null,
         costCents: cents,
         parsedFromText: v.parsedFromText || null,
+        ...originCoordinates(v.origin),
     };
 
     let writtenSegmentId: string;

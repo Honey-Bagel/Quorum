@@ -25,14 +25,14 @@ const isDev = process.env.NODE_ENV !== "production";
  */
 const csp = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://maps.googleapis.com https://*.posthog.com`,
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://maps.googleapis.com https://maps.gstatic.com https://*.posthog.com`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "img-src 'self' data: blob: https://maps.googleapis.com https://maps.gstatic.com https://*.googleusercontent.com https://*.ggpht.com https://cdn.discordapp.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     [
         "connect-src 'self'",
         "https://*.supabase.co wss://*.supabase.co",
-        "https://maps.googleapis.com https://places.googleapis.com",
+        "https://maps.googleapis.com https://maps.gstatic.com https://places.googleapis.com",
         "https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
         "https://*.posthog.com",
         ...(isDev ? ["ws://localhost:*", "http://localhost:*"] : []),

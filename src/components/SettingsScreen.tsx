@@ -19,6 +19,7 @@
 
 import { useActionState, useState } from "react";
 import { Check, CircleAlert, Copy, Link2, Trash2, TriangleAlert, UserCog } from "lucide-react";
+import { DestinationField } from "@/components/places/DestinationField";
 import { Avatar } from "@/components/Avatar";
 import {
     leaveTrip,
@@ -62,6 +63,9 @@ export function SettingsScreen({
         name: string;
         destination: string;
         destinationTimezone: string;
+        destinationPlaceId?: string | null;
+        destinationLat?: number | null;
+        destinationLng?: number | null;
         startDate: string;
         endDate: string;
         deadlineDate: string;
@@ -116,6 +120,9 @@ function DetailsForm({
         name: string;
         destination: string;
         destinationTimezone: string;
+        destinationPlaceId?: string | null;
+        destinationLat?: number | null;
+        destinationLng?: number | null;
         startDate: string;
         endDate: string;
         deadlineDate: string;
@@ -169,12 +176,16 @@ function DetailsForm({
                     required
                 />
 
-                <Field
-                    label="Destination"
-                    name="destination"
+                <DestinationField
                     error={errors.destination}
-                    defaultValue={v.destination ?? trip.destination}
-                    required
+                    defaultValue={{
+                        name: v.destination ?? trip.destination,
+                        placeId: v.destinationPlaceId ?? trip.destinationPlaceId,
+                        lat: v.destinationLat ? Number(v.destinationLat) : trip.destinationLat,
+                        lng: v.destinationLng ? Number(v.destinationLng) : trip.destinationLng,
+                    }}
+                    timezones={timezones}
+                    onZone={setZone}
                 />
 
                 <div>
@@ -187,7 +198,7 @@ function DetailsForm({
                         className={`q-input mt-1.5 ${
                             errors.destinationTimezone ? "q-input-error" : ""
                         }`}
-                        defaultValue={v.destinationTimezone ?? trip.destinationTimezone}
+                        value={zone}
                         onChange={(e) => setZone(e.target.value)}
                         aria-describedby="settings-tz-hint"
                         required

@@ -40,6 +40,7 @@ import { notifyTrip } from "@/lib/notify";
 import { activityInTrip, syncActivityExpense } from "@/lib/activities";
 import { addCalendarDays, fromZonedParts, inZone } from "@/lib/format";
 import { parseDollarsToCents } from "@/lib/money";
+import { placeFieldsFromForm } from "@/lib/places/parse";
 import { trips } from "@/db/schema";
 
 export interface ActivityFormState {
@@ -62,9 +63,8 @@ const ActivitySchema = z
         date: z.string().regex(DATE, "Use the date picker.").optional().or(z.literal("")),
         startTime: z.string().regex(TIME, "Use the time picker.").optional().or(z.literal("")),
         endTime: z.string().regex(TIME, "Use the time picker.").optional().or(z.literal("")),
-        // Free text, deliberately. NEXT_PUBLIC_GOOGLE_MAPS_API_KEY is blank and
-        // the schema's placeId/placeLat/placeLng are nullable, so autocomplete
-        // can be layered on later without a migration (PLAN.md decision 2).
+        // Free text; the PlacePicker's placeId/placeLat/placeLng are validated
+        // separately by `placeFieldsFromForm` and are always optional.
         placeName: z.string().trim().max(200).optional().or(z.literal("")),
         cost: z.string().optional().or(z.literal("")),
     })
@@ -109,6 +109,9 @@ export async function saveActivity(
         startTime: String(formData.get("startTime") ?? ""),
         endTime: String(formData.get("endTime") ?? ""),
         placeName: String(formData.get("placeName") ?? ""),
+        placeId: String(formData.get("placeId") ?? ""),
+        placeLat: String(formData.get("placeLat") ?? ""),
+        placeLng: String(formData.get("placeLng") ?? ""),
         cost: String(formData.get("cost") ?? ""),
     };
 
@@ -163,12 +166,21 @@ export async function saveActivity(
         startsAtUtc = fromZonedParts(v.date, "12:00", trip.zone);
     }
 
+    // Coordinates are optional enrichment of the typed place; dropped when the
+    // place text is empty so a cleared field cannot leave a stray pin behind.
+    const place = v.placeName
+        ? placeFieldsFromForm(formData, { placeId: "placeId", lat: "placeLat", lng: "placeLng" })
+        : { placeId: null, lat: null, lng: null };
+
     const values = {
         title: v.title,
         status: v.status,
         startsAtUtc,
         endsAtUtc,
         placeName: v.placeName || null,
+        placeId: place.placeId,
+        placeLat: place.lat,
+        placeLng: place.lng,
         estimatedCostCents: cents,
     };
 
