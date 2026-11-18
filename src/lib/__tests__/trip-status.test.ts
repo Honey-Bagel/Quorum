@@ -3,11 +3,10 @@ import {
     deadlineText,
     missingSetup,
     moneyPosition,
-    netAfterSettlements,
     quorumText,
     viewerNetCents,
 } from "../trip-status";
-import type { ExpenseInput } from "../burden";
+import { simplifyDebts, type ExpenseInput } from "../burden";
 
 const equal = (userIds: string[]) => userIds.map((userId) => ({ userId, weight: 1 }));
 
@@ -31,14 +30,32 @@ describe("viewerNetCents", () => {
     });
 });
 
-describe("netAfterSettlements", () => {
+describe("viewerNetCents with recorded settlements", () => {
+    const expenses: ExpenseInput[] = [
+        { id: "e1", payerId: "a", amountCents: 9000, shares: equal(["a", "b", "c"]) },
+    ];
+
     it("reduces what the viewer owes when they paid", () => {
-        const s = [{ fromUserId: "b", toUserId: "a", amountCents: 1000 }];
-        expect(netAfterSettlements(-3000, "b", s)).toBe(-2000);
+        const s = [{ fromMemberId: "b", toMemberId: "a", amountCents: 1000 }];
+        expect(viewerNetCents(expenses, "b", s)).toBe(-2000);
     });
     it("reduces what the viewer is owed when they were paid", () => {
-        const s = [{ fromUserId: "b", toUserId: "a", amountCents: 3000 }];
-        expect(netAfterSettlements(6000, "a", s)).toBe(3000);
+        const s = [{ fromMemberId: "b", toMemberId: "a", amountCents: 3000 }];
+        expect(viewerNetCents(expenses, "a", s)).toBe(3000);
+    });
+    it("agrees with the settle-up transfers the viewer is part of", () => {
+        const s = [{ fromMemberId: "c", toMemberId: "a", amountCents: 500 }];
+        const { transfers } = simplifyDebts(expenses, s);
+        for (const id of ["a", "b", "c"]) {
+            const fromTransfers = transfers.reduce(
+                (sum, t) =>
+                    sum +
+                    (t.toMemberId === id ? t.amountCents : 0) -
+                    (t.fromMemberId === id ? t.amountCents : 0),
+                0,
+            );
+            expect(viewerNetCents(expenses, id, s)).toBe(fromTransfers);
+        }
     });
 });
 

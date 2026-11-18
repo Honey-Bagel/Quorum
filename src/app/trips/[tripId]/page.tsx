@@ -169,6 +169,14 @@ export default async function TripOverviewPage({
                                 {trip.endDate && trip.endDate !== trip.startDate
                                     ? ` — ${calendarDayLabel(trip.endDate)}`
                                     : ""}
+                                {/* The pick-dates card disappears once dates are set;
+                                    this keeps the poll (and reopening it) reachable. */}
+                                <Link
+                                    href={`/trips/${trip.id}/dates`}
+                                    className="underline underline-offset-2 hover:text-[var(--text)]"
+                                >
+                                    Date poll
+                                </Link>
                             </span>
                         )}
                         <span className="inline-flex items-center gap-1.5">

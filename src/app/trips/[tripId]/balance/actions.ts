@@ -37,6 +37,7 @@ import { requireMembership } from "@/lib/auth";
 import { money } from "@/lib/format";
 import { parseAmountToMinor } from "@/lib/money";
 import { writeSystemCard } from "@/lib/messages";
+import { notifyTrip } from "@/lib/notify";
 import { rateLimit, rateLimitMessage, HOUR } from "@/lib/rate-limit";
 import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
 import { listJourneys } from "@/lib/journeys";
@@ -352,6 +353,18 @@ export async function recordSettlement(
         kind: "settlement",
         body: `${first(v.fromUserId)} paid ${first(v.toUserId)} ${amountLabel}${v.note ? ` — ${v.note}` : ""}${recorder}.`,
         dedupeWithinMs: 0,
+    });
+
+    // Email the two people involved (the recorder excluded) and post to the
+    // trip's Discord channel. Sent after the response; never fails the write.
+    notifyTrip(tripId, {
+        type: "settlement_recorded",
+        actorUserId: user.id,
+        fromUserId: v.fromUserId,
+        toUserId: v.toUserId,
+        fromName: nameOf.get(v.fromUserId) ?? "Someone",
+        toName: nameOf.get(v.toUserId) ?? "Someone",
+        amountCents: cents,
     });
 
     revalidatePath(`/trips/${tripId}/balance`);

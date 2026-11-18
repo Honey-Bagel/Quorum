@@ -25,8 +25,9 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { expenseShares, expenses, memberships, trips } from "@/db/schema";
+import { expenseShares, expenses, memberships, trips, users } from "@/db/schema";
 import { requireMembership } from "@/lib/auth";
+import { notifyTrip } from "@/lib/notify";
 import { parseAmountToMinor } from "@/lib/money";
 import { fromZonedParts, inZone, money } from "@/lib/format";
 import { readCurrencyField } from "@/lib/currency-entry";
@@ -81,7 +82,7 @@ export async function saveExpense(
     _prev: ExpenseFormState,
     formData: FormData,
 ): Promise<ExpenseFormState> {
-    await requireMembership(tripId);
+    const { user } = await requireMembership(tripId);
 
     const raw = {
         expenseId: String(formData.get("expenseId") ?? ""),
@@ -255,6 +256,8 @@ export async function saveExpense(
         activityId: null,
     };
 
+    let createdExpense = false;
+
     try {
         await db.transaction(async (tx) => {
             let expenseId = v.expenseId || null;
@@ -283,6 +286,7 @@ export async function saveExpense(
                     .values(values)
                     .returning({ id: expenses.id });
                 expenseId = created.id;
+                createdExpense = true;
             }
 
             // The form submits the complete intended set of people, so the
@@ -307,6 +311,25 @@ export async function saveExpense(
             return { error: err.message, values: raw };
         }
         throw err;
+    }
+
+    // New expenses only: an edit (a typo, a re-split) is not news, and
+    // notifying on every save would train people to ignore these. Sent after
+    // the response; never fails the save.
+    if (createdExpense) {
+        const [payer] = await db
+            .select({ displayName: users.displayName })
+            .from(users)
+            .where(eq(users.id, v.payerUserId));
+
+        notifyTrip(tripId, {
+            type: "expense_added",
+            actorUserId: user.id,
+            description: v.description,
+            amountCents: converted.cents,
+            payerName: payer?.displayName ?? "Someone",
+            shareUserIds,
+        });
     }
 
     revalidateMoney(tripId);

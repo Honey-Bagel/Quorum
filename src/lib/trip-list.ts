@@ -30,7 +30,6 @@ import {
     deadlineText,
     missingSetup,
     moneyPosition,
-    netAfterSettlements,
     quorumText,
     viewerNetCents,
     type DeadlineText,
@@ -167,10 +166,16 @@ export async function listTripSummaries(): Promise<TripSummary[]> {
             })),
         }));
 
-        const net = netAfterSettlements(
-            viewerNetCents(inputs, user.id),
+        // Same pipeline as the settle-up screen: net from the shares, then
+        // recorded repayments applied. Ids are user ids throughout here.
+        const net = viewerNetCents(
+            inputs,
             user.id,
-            settlementsByTrip.get(t.id) ?? [],
+            (settlementsByTrip.get(t.id) ?? []).map((s) => ({
+                fromMemberId: s.fromUserId,
+                toMemberId: s.toUserId,
+                amountCents: s.amountCents,
+            })),
         );
 
         return {

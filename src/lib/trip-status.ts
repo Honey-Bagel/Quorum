@@ -6,7 +6,12 @@
  */
 
 import { deadlineStatus, money } from "./format";
-import { simplifyDebts, type ExpenseInput } from "./burden";
+import {
+    applySettlements,
+    netBalances,
+    type ExpenseInput,
+    type SettlementInput,
+} from "./burden";
 
 export interface MoneyPosition {
     /** Positive: owed to the viewer. Negative: the viewer owes. */
@@ -18,37 +23,20 @@ export interface MoneyPosition {
 /**
  * The viewer's net position across a trip's expenses.
  *
- * Reads `simplifyDebts`, the same solver the settle-up screen uses, and sums
- * the transfers involving the viewer. `viewerId` must be whatever id the
- * expenses key people by (user ids on the trip list).
- *
- * Recorded settlements are not subtracted here: pass the result through
- * `netAfterSettlements`.
+ * Runs the same two steps the settle-up screen does before simplifying —
+ * `netBalances` from the shares, then `applySettlements` for recorded
+ * repayments — and reads the viewer's entry. Simplification preserves every
+ * net position, so this equals the sum of the viewer's settle-up transfers
+ * without a second formula. `viewerId` and the settlement ids must be
+ * whatever id the expenses key people by (user ids on the trip list).
  */
-export function viewerNetCents(expenses: ExpenseInput[], viewerId: string): number {
-    const { transfers } = simplifyDebts(expenses);
-    let net = 0;
-    for (const t of transfers) {
-        if (t.toMemberId === viewerId) net += t.amountCents;
-        if (t.fromMemberId === viewerId) net -= t.amountCents;
-    }
-    return net;
-}
-
-/** Adjust a net position for repayments already recorded. */
-export function netAfterSettlements(
-    netCents: number,
+export function viewerNetCents(
+    expenses: ExpenseInput[],
     viewerId: string,
-    settlements: { fromUserId: string; toUserId: string; amountCents: number }[],
+    settlements: SettlementInput[] = [],
 ): number {
-    let net = netCents;
-    for (const s of settlements) {
-        // The viewer paid someone: they owe that much less.
-        if (s.fromUserId === viewerId) net += s.amountCents;
-        // Someone paid the viewer: they are owed that much less.
-        if (s.toUserId === viewerId) net -= s.amountCents;
-    }
-    return net;
+    const { balance } = netBalances(expenses);
+    return applySettlements(balance, settlements)[viewerId] ?? 0;
 }
 
 export function moneyPosition(

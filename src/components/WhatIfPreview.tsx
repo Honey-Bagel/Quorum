@@ -35,6 +35,8 @@ export interface WhatIfValues {
     time: string;
     timezone: string;
     cost: string;
+    /** ISO code the cost was typed in. Absent means the trip's currency. */
+    currency?: string;
 }
 
 export function WhatIfPreview({
@@ -48,12 +50,17 @@ export function WhatIfPreview({
 }) {
     const { segmentId, membershipId, kind, date, time, timezone, cost } = values;
     const { members, expenses, currency } = data;
+    // A cost typed in another currency only becomes trip-currency cents on
+    // save, at that day's rate (`src/lib/fx.ts`, server-side). The browser has
+    // no rate, so the preview reports the window and says plainly that the
+    // cost effect waits for the save — never a guessed conversion.
+    const foreignCost = Boolean(values.currency && values.currency !== currency && cost.trim());
 
     const result = useMemo(() => {
         const at = date && time ? fromZonedParts(date, time, timezone) : null;
         if (!at) return null;
 
-        const parsedCost = parseAmountToMinor(cost, currency);
+        const parsedCost = foreignCost ? null : parseAmountToMinor(cost, currency);
 
         return previewFlight(members, expenses, {
             segmentId: segmentId ?? null,
@@ -62,7 +69,7 @@ export function WhatIfPreview({
             atMs: at.getTime(),
             costCents: typeof parsedCost === "number" ? parsedCost : null,
         });
-    }, [members, expenses, currency, segmentId, membershipId, kind, date, time, timezone, cost]);
+    }, [members, expenses, currency, foreignCost, segmentId, membershipId, kind, date, time, timezone, cost]);
 
     if (!result) {
         return (
@@ -98,7 +105,14 @@ export function WhatIfPreview({
                 <p className="text-[14px] font-semibold tabular">{w.headline}</p>
                 {w.detail && <p className="q-caption">{w.detail}</p>}
 
-                {c && (
+                {foreignCost && (
+                    <p className="q-caption">
+                        The cost is in {values.currency}, so its effect on totals shows once it&apos;s
+                        saved and converted to {currency} at that day&apos;s rate.
+                    </p>
+                )}
+
+                {c && !foreignCost && (
                     <p className="text-[14px] tabular">
                         {whose} total: {money(c.beforeCents, { currency })} {"→"}{" "}
                         {money(c.afterCents, { currency })}
