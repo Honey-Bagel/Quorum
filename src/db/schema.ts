@@ -20,6 +20,9 @@ import {
     uniqueIndex,
     index,
     real,
+    boolean,
+    numeric,
+    primaryKey,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -51,6 +54,8 @@ export const activityStatus = pgEnum("activity_status", [
 
 export const rsvpState = pgEnum("rsvp_state", ["going", "not_going", "undecided"]);
 
+export const pollVote = pgEnum("poll_vote", ["yes", "maybe", "no"]);
+
 /* --- Users --------------------------------------------------------------- */
 
 /**
@@ -65,6 +70,14 @@ export const users = pgTable("users", {
     /** IANA zone, e.g. "America/Toronto". Never a raw UTC offset. */
     homeTimezone: text("home_timezone").notNull().default("UTC"),
     discordId: text("discord_id"),
+    /** Venmo username, without the @. Rendered as a pay link in settle-up. */
+    venmoHandle: text("venmo_handle"),
+    /** paypal.me username. Rendered as a pay link in settle-up. */
+    paypalHandle: text("paypal_handle"),
+    /** Email notification preferences. Each defaults on. */
+    notifyMentions: boolean("notify_mentions").notNull().default(true),
+    notifyExpenses: boolean("notify_expenses").notNull().default(true),
+    notifyTripUpdates: boolean("notify_trip_updates").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -84,6 +97,23 @@ export const trips = pgTable("trips", {
     inviteCode: text("invite_code").notNull().unique(),
     /** Optional Discord webhook the organizer pastes in; quorum-met posts here. */
     discordWebhookUrl: text("discord_webhook_url"),
+    /**
+     * ISO 4217 code of the trip's base currency. Every `*Cents` column in the
+     * trip is in minor units of THIS currency, so the solvers never see more
+     * than one currency. Entries made in another currency keep their original
+     * amount alongside (see `originalCurrency` on expenses/segments/lodging).
+     */
+    currency: text("currency").notNull().default("USD"),
+    /** Google Places id + coordinates of the destination, when picked. */
+    destinationPlaceId: text("destination_place_id"),
+    destinationLat: real("destination_lat"),
+    destinationLng: real("destination_lng"),
+    /** Set when the trip is archived; archived trips leave the main list. */
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    /** When "Apply to expenses" last wrote rebalanced weights. */
+    lastRebalancedAt: timestamp("last_rebalanced_at", { withTimezone: true }),
+    /** Secret token for the subscribable calendar feed URL. Null until enabled. */
+    calendarToken: text("calendar_token").unique(),
     createdBy: uuid("created_by")
         .notNull()
         .references(() => users.id),
@@ -138,6 +168,14 @@ export const segments = pgTable(
         confirmationCode: text("confirmation_code"),
         /** Personal travel cost in cents. Null = not yet reported. */
         costCents: integer("cost_cents"),
+        /** As entered, when entered in a currency other than the trip's. */
+        originalCostMinor: integer("original_cost_minor"),
+        originalCurrency: text("original_currency"),
+        /** Units of trip currency per one unit of original currency, as applied. */
+        fxRate: numeric("fx_rate", { precision: 20, scale: 10 }),
+        /** Coordinates of `origin` (airport/city), for the arrivals map. */
+        originLat: real("origin_lat"),
+        originLng: real("origin_lng"),
         /** Raw pasted text this was extracted from, kept for audit. */
         parsedFromText: text("parsed_from_text"),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -202,8 +240,16 @@ export const lodging = pgTable("lodging", {
     kind: lodgingKind("kind").notNull().default("shared"),
     /** Only set when the member pays separately (kind = hotel). */
     costCents: integer("cost_cents"),
+    originalCostMinor: integer("original_cost_minor"),
+    originalCurrency: text("original_currency"),
+    fxRate: numeric("fx_rate", { precision: 20, scale: 10 }),
     nights: integer("nights"),
     notes: text("notes"),
+    /** Where they are staying, when picked from Places. */
+    placeName: text("place_name"),
+    placeId: text("place_id"),
+    placeLat: real("place_lat"),
+    placeLng: real("place_lng"),
 });
 
 /* --- Pledges (conditional commitment) ------------------------------------ */
@@ -235,7 +281,13 @@ export const expenses = pgTable(
         payerId: uuid("payer_id")
             .notNull()
             .references(() => users.id),
+        /** Trip-currency cents. The only amount the solvers read. */
         amountCents: integer("amount_cents").notNull(),
+        /** As entered, when entered in a currency other than the trip's. */
+        originalAmountMinor: integer("original_amount_minor"),
+        originalCurrency: text("original_currency"),
+        /** Units of trip currency per one unit of original currency, as applied. */
+        fxRate: numeric("fx_rate", { precision: 20, scale: 10 }),
         description: text("description").notNull(),
         category: text("category"),
         /**
@@ -330,6 +382,86 @@ export const activityRsvps = pgTable(
     (t) => [uniqueIndex("activity_rsvps_activity_user_idx").on(t.activityId, t.userId)],
 );
 
+/* --- Settlements --------------------------------------------------------- */
+
+/**
+ * A recorded repayment: `fromUserId` paid `toUserId` outside the app.
+ *
+ * Settle-up subtracts these from the debts derived from `expense_shares`;
+ * they never touch the burden (a repayment moves money between members, it
+ * does not change what the trip cost anyone). Trip-currency cents.
+ */
+export const settlements = pgTable(
+    "settlements",
+    {
+        id: uuid("id").primaryKey().defaultRandom(),
+        tripId: uuid("trip_id")
+            .notNull()
+            .references(() => trips.id, { onDelete: "cascade" }),
+        fromUserId: uuid("from_user_id")
+            .notNull()
+            .references(() => users.id),
+        toUserId: uuid("to_user_id")
+            .notNull()
+            .references(() => users.id),
+        amountCents: integer("amount_cents").notNull(),
+        note: text("note"),
+        recordedBy: uuid("recorded_by")
+            .notNull()
+            .references(() => users.id),
+        createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [index("settlements_trip_idx").on(t.tripId)],
+);
+
+/* --- Date poll ----------------------------------------------------------- */
+
+/** A candidate date range for the trip, proposed before dates are fixed. */
+export const datePollOptions = pgTable(
+    "date_poll_options",
+    {
+        id: uuid("id").primaryKey().defaultRandom(),
+        tripId: uuid("trip_id")
+            .notNull()
+            .references(() => trips.id, { onDelete: "cascade" }),
+        startDate: date("start_date").notNull(),
+        endDate: date("end_date").notNull(),
+        createdBy: uuid("created_by")
+            .notNull()
+            .references(() => users.id),
+        createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [index("date_poll_options_trip_idx").on(t.tripId)],
+);
+
+export const datePollVotes = pgTable(
+    "date_poll_votes",
+    {
+        id: uuid("id").primaryKey().defaultRandom(),
+        optionId: uuid("option_id")
+            .notNull()
+            .references(() => datePollOptions.id, { onDelete: "cascade" }),
+        userId: uuid("user_id")
+            .notNull()
+            .references(() => users.id, { onDelete: "cascade" }),
+        vote: pollVote("vote").notNull(),
+    },
+    (t) => [uniqueIndex("date_poll_votes_option_user_idx").on(t.optionId, t.userId)],
+);
+
+/* --- Rate limits --------------------------------------------------------- */
+
+/** Fixed-window counters, keyed like "parse:<userId>". See src/lib/rate-limit.ts. */
+export const rateLimits = pgTable(
+    "rate_limits",
+    {
+        key: text("key").notNull(),
+        windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+        count: integer("count").notNull().default(0),
+    },
+    (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
+);
+
 /* --- Chat ---------------------------------------------------------------- */
 
 export const messages = pgTable(
@@ -409,6 +541,22 @@ export const expenseSharesRelations = relations(expenseShares, ({ one }) => ({
 export const activitiesRelations = relations(activities, ({ one, many }) => ({
     trip: one(trips, { fields: [activities.tripId], references: [trips.id] }),
     rsvps: many(activityRsvps),
+}));
+
+export const settlementsRelations = relations(settlements, ({ one }) => ({
+    trip: one(trips, { fields: [settlements.tripId], references: [trips.id] }),
+}));
+
+export const datePollOptionsRelations = relations(datePollOptions, ({ one, many }) => ({
+    trip: one(trips, { fields: [datePollOptions.tripId], references: [trips.id] }),
+    votes: many(datePollVotes),
+}));
+
+export const datePollVotesRelations = relations(datePollVotes, ({ one }) => ({
+    option: one(datePollOptions, {
+        fields: [datePollVotes.optionId],
+        references: [datePollOptions.id],
+    }),
 }));
 
 export const messagesRelations = relations(messages, ({ one }) => ({
