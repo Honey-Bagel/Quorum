@@ -526,9 +526,17 @@ export function LandingFooter() {
         <footer className="border-t border-[var(--border)]">
             <div className="mx-auto w-full max-w-[1200px] px-4 sm:px-8 py-8 flex flex-wrap items-center justify-between gap-4">
                 <Wordmark size="sm" />
-                <Link href="/sign-in" className="q-caption hover:text-[var(--text)] underline-offset-4 hover:underline">
-                    Sign in
-                </Link>
+                <nav aria-label="Footer" className="flex items-center gap-5">
+                    <Link href="/privacy" className="q-caption hover:text-[var(--text)] underline-offset-4 hover:underline">
+                        Privacy
+                    </Link>
+                    <Link href="/terms" className="q-caption hover:text-[var(--text)] underline-offset-4 hover:underline">
+                        Terms
+                    </Link>
+                    <Link href="/sign-in" className="q-caption hover:text-[var(--text)] underline-offset-4 hover:underline">
+                        Sign in
+                    </Link>
+                </nav>
             </div>
         </footer>
     );

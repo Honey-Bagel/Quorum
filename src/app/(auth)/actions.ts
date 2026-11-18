@@ -9,7 +9,11 @@
  */
 
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createServerSupabase } from "@/lib/supabase";
+import { safeNext } from "@/lib/safe-next";
+import { HOUR, MINUTE, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { track } from "@/lib/analytics";
 
 /** Where the OAuth provider and the magic link come back to. */
 function callbackUrl(next?: string) {
@@ -33,11 +37,23 @@ export async function signInWithEmail(
     formData: FormData,
 ): Promise<AuthFormState> {
     const email = String(formData.get("email") ?? "").trim();
-    const next = String(formData.get("next") ?? "") || undefined;
+    const rawNext = String(formData.get("next") ?? "");
+    const next = rawNext ? safeNext(rawNext) : undefined;
 
     if (!email || !email.includes("@")) {
         return { error: "Enter an email address." };
     }
+
+    // Magic links send real email: cap per address and per client IP.
+    const forwarded = (await headers()).get("x-forwarded-for") ?? "";
+    const ip = forwarded.split(",")[0]?.trim() || "unknown";
+    const byEmail = await rateLimit(`signin-email:${email.toLowerCase()}`, {
+        limit: 5,
+        windowMs: 15 * MINUTE,
+    });
+    if (!byEmail.ok) return { error: rateLimitMessage(byEmail) };
+    const byIp = await rateLimit(`signin-ip:${ip}`, { limit: 20, windowMs: HOUR });
+    if (!byIp.ok) return { error: rateLimitMessage(byIp) };
 
     const supabase = await createServerSupabase();
     const { error } = await supabase.auth.signInWithOtp({
@@ -46,6 +62,9 @@ export async function signInWithEmail(
     });
 
     if (error) return { error: error.message };
+
+    // No user id exists yet; the event carries nothing identifying.
+    track("anonymous", "sign_in_link_sent");
 
     return { sent: email };
 }
@@ -62,7 +81,8 @@ export async function signInWithDiscord(
     _prev: AuthFormState,
     formData: FormData,
 ): Promise<AuthFormState> {
-    const next = String(formData.get("next") ?? "") || undefined;
+    const rawNext = String(formData.get("next") ?? "");
+    const next = rawNext ? safeNext(rawNext) : undefined;
 
     const supabase = await createServerSupabase();
     const { data, error } = await supabase.auth.signInWithOAuth({

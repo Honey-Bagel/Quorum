@@ -8,13 +8,7 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabase } from "@/lib/supabase";
-
-/** Only ever redirect within this app — never to an attacker-supplied host. */
-function safeNext(raw: string | null) {
-    if (!raw) return "/trips";
-    if (!raw.startsWith("/") || raw.startsWith("//")) return "/trips";
-    return raw;
-}
+import { safeNext } from "@/lib/safe-next";
 
 export async function GET(request: NextRequest) {
     const { searchParams, origin } = request.nextUrl;

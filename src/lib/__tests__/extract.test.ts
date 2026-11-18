@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { toUtcInstant, extractionResultSchema } from "../extract";
+import { toUtcInstant, extractionResultSchema, buildUserMessage } from "../extract";
 
 /**
  * These tests cover the conversion only — no API calls. The network path is
@@ -42,6 +42,28 @@ describe("toUtcInstant", () => {
         // 3:30am is PDT (UTC-7).
         const utc = toUtcInstant("2026-03-08T03:30", "America/Los_Angeles");
         expect(utc?.toISOString()).toBe("2026-03-08T10:30:00.000Z");
+    });
+
+    it("lands a spring-forward gap time on the same-day post-gap instant", () => {
+        // 2:30am on 8 Mar 2026 does not exist in Los Angeles.
+        const utc = toUtcInstant("2026-03-08T02:30", "America/Los_Angeles");
+        expect(utc).not.toBeNull();
+        expect(utc!.toISOString()).toBe("2026-03-08T10:30:00.000Z");
+    });
+
+    it("resolves a fall-back overlap to one of the two real instants", () => {
+        // 1:30am on 1 Nov 2026 happens twice: 08:30Z (PDT) and 09:30Z (PST).
+        const utc = toUtcInstant("2026-11-01T01:30", "America/Los_Angeles");
+        expect(["2026-11-01T08:30:00.000Z", "2026-11-01T09:30:00.000Z"]).toContain(
+            utc!.toISOString(),
+        );
+    });
+
+    it("accepts seconds and rejects an unknown zone", () => {
+        expect(toUtcInstant("2026-10-24T18:50:00", "Asia/Seoul")?.toISOString()).toBe(
+            "2026-10-24T09:50:00.000Z",
+        );
+        expect(toUtcInstant("2026-10-24T18:50", "Not/AZone")).toBeNull();
     });
 
     it("returns null rather than guessing when the zone is unknown", () => {
@@ -125,5 +147,25 @@ describe("extractionResultSchema", () => {
             uncertainFields: [],
         });
         expect(result.success).toBe(false);
+    });
+});
+
+describe("buildUserMessage", () => {
+    it("is the bare text without context", () => {
+        expect(buildUserMessage("hello")).toBe("hello");
+    });
+
+    it("prefixes trip context and keeps the pasted text", () => {
+        const msg = buildUserMessage("PASTED", {
+            destination: "Lisbon",
+            destinationTimezone: "Europe/Lisbon",
+            startDate: "2026-10-24",
+            endDate: null,
+        });
+        expect(msg).toContain("Trip destination: Lisbon");
+        expect(msg).toContain("Destination timezone: Europe/Lisbon");
+        expect(msg).toContain("Trip starts: 2026-10-24");
+        expect(msg).not.toContain("Trip ends");
+        expect(msg.endsWith("PASTED")).toBe(true);
     });
 });

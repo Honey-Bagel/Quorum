@@ -15,6 +15,8 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { memberships, trips } from "@/db/schema";
 import { requireUser } from "@/lib/auth";
+import { DAY, HOUR, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
+import { track } from "@/lib/analytics";
 import { fromZonedParts } from "@/lib/format";
 import { generateInviteCode, nextColorIndex } from "@/lib/invite";
 import { isValidTimezone } from "@/lib/timezones";
@@ -50,6 +52,9 @@ export async function createTrip(
     formData: FormData,
 ): Promise<TripFormState> {
     const user = await requireUser();
+
+    const limited = await rateLimit(`create-trip:${user.id}`, { limit: 10, windowMs: DAY });
+    if (!limited.ok) return { error: rateLimitMessage(limited) };
 
     const raw = {
         name: String(formData.get("name") ?? ""),
@@ -99,6 +104,8 @@ export async function createTrip(
         decisionDeadline,
         createdBy: user.id,
     });
+
+    track(user.id, "trip_created");
 
     redirect(`/trips/${tripId}?created=1`);
 }
@@ -169,6 +176,9 @@ export async function joinTrip(_prev: JoinState, formData: FormData): Promise<Jo
 
     const user = await requireUser();
 
+    const limited = await rateLimit(`join-trip:${user.id}`, { limit: 20, windowMs: HOUR });
+    if (!limited.ok) return { error: rateLimitMessage(limited) };
+
     const trip = await findTripByInviteCode(code);
     if (!trip) return { error: "That invite link is not valid any more." };
 
@@ -194,6 +204,8 @@ export async function joinTrip(_prev: JoinState, formData: FormData): Promise<Jo
         const message = error instanceof Error ? error.message : String(error);
         if (!/memberships_trip_user_idx|unique|duplicate/i.test(message)) throw error;
     }
+
+    track(user.id, "trip_joined");
 
     redirect(`/trips/${trip.id}?joined=1`);
 }

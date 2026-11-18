@@ -12,8 +12,9 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { fromZonedParts } from "@/lib/format";
 
-const MODEL = "claude-sonnet-5";
+const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5-5";
 
 /* --- Schema -------------------------------------------------------------- */
 
@@ -102,6 +103,41 @@ const EXTRACT_TOOL = {
     },
 };
 
+/**
+ * What the model needs to know about the trip to tell an arrival at the
+ * destination from a departure from it. All fields optional: whatever is
+ * unknown is simply left out of the message.
+ */
+export interface TripContext {
+    destination?: string | null;
+    /** IANA zone of the destination. */
+    destinationTimezone?: string | null;
+    /** Calendar dates, "2026-10-24". */
+    startDate?: string | null;
+    endDate?: string | null;
+}
+
+/** The user message: optional trip context ahead of the pasted text. */
+export function buildUserMessage(text: string, trip?: TripContext): string {
+    const lines: string[] = [];
+    if (trip?.destination) lines.push(`Trip destination: ${trip.destination}`);
+    if (trip?.destinationTimezone) lines.push(`Destination timezone: ${trip.destinationTimezone}`);
+    if (trip?.startDate) lines.push(`Trip starts: ${trip.startDate}`);
+    if (trip?.endDate) lines.push(`Trip ends: ${trip.endDate}`);
+
+    if (lines.length === 0) return text;
+
+    return [
+        "Trip context (use it to decide direction):",
+        ...lines,
+        "",
+        'Mark a leg "arrival" when it ends at the trip destination, and "departure" when it leaves from it. A leg that does neither (a connection elsewhere) should be omitted or listed in uncertainFields.',
+        "",
+        "Pasted confirmation:",
+        text,
+    ].join("\n");
+}
+
 export class ExtractionError extends Error {
     constructor(message: string) {
         super(message);
@@ -115,7 +151,10 @@ export class ExtractionError extends Error {
  * Returns a candidate; never persists. Callers render the result as editable
  * fields and only write to the database once a human submits the form.
  */
-export async function extractConfirmation(pastedText: string): Promise<ExtractionResult> {
+export async function extractConfirmation(
+    pastedText: string,
+    trip?: TripContext,
+): Promise<ExtractionResult> {
     const text = pastedText.trim();
 
     if (text.length < 20) {
@@ -132,7 +171,7 @@ export async function extractConfirmation(pastedText: string): Promise<Extractio
         system: SYSTEM_PROMPT,
         tools: [EXTRACT_TOOL],
         tool_choice: { type: "tool", name: "record_confirmation" },
-        messages: [{ role: "user", content: clipped }],
+        messages: [{ role: "user", content: buildUserMessage(clipped, trip) }],
     });
 
     const toolUse = response.content.find((block) => block.type === "tool_use");
@@ -167,47 +206,10 @@ export function toUtcInstant(
 ): Date | null {
     if (!localDateTime || !ianaTimezone) return null;
 
-    // Interpret the wall-clock string in the named zone. Done by formatting a
-    // probe instant in that zone and correcting by the resulting offset, which
-    // handles DST correctly for the actual date in question.
-    const naive = new Date(`${localDateTime}Z`);
-    if (Number.isNaN(naive.getTime())) return null;
+    // Same zone conversion as the rest of the app (invariant 2): delegate to
+    // `fromZonedParts`, which uses @date-fns/tz rather than a hand-rolled offset.
+    const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/.exec(localDateTime.trim());
+    if (!m) return null;
 
-    const asIfUtc = naive.getTime();
-    const offset = zoneOffsetMs(asIfUtc, ianaTimezone);
-    // Re-resolve once: near a DST boundary the first offset may be the wrong
-    // side of the transition.
-    const corrected = asIfUtc - offset;
-    const settled = asIfUtc - zoneOffsetMs(corrected, ianaTimezone);
-
-    return new Date(settled);
-}
-
-/** Offset of `timezone` from UTC at `instant`, in milliseconds. */
-function zoneOffsetMs(instant: number, timezone: string): number {
-    const dtf = new Intl.DateTimeFormat("en-US", {
-        timeZone: timezone,
-        hour12: false,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-    });
-
-    const parts = Object.fromEntries(
-        dtf.formatToParts(new Date(instant)).map((p) => [p.type, p.value]),
-    );
-
-    const asUtc = Date.UTC(
-        Number(parts.year),
-        Number(parts.month) - 1,
-        Number(parts.day),
-        Number(parts.hour === "24" ? "0" : parts.hour),
-        Number(parts.minute),
-        Number(parts.second),
-    );
-
-    return asUtc - instant;
+    return fromZonedParts(m[1], m[2], ianaTimezone);
 }
