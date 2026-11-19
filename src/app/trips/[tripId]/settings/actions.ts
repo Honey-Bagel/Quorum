@@ -281,10 +281,20 @@ export async function removeMember(
         return { error: "An organizer cannot be removed." };
     }
 
-    await db.delete(memberships).where(eq(memberships.id, membershipId));
+    // The calendar feed token is a per-trip capability every member can see,
+    // so it is revoked with the membership: otherwise a removed member's
+    // calendar keeps polling the trip. Members re-enable it from settings.
+    await db.transaction(async (tx) => {
+        await tx.delete(memberships).where(eq(memberships.id, membershipId));
+        await tx.update(trips).set({ calendarToken: null }).where(eq(trips.id, tripId));
+    });
 
     revalidatePath(`/trips/${tripId}`, "layout");
-    return { ok: true, notice: "Member removed. Their expense shares were left in place." };
+    return {
+        ok: true,
+        notice:
+            "Member removed. Their expense shares were left in place, and the calendar subscription link was reset.",
+    };
 }
 
 /**
@@ -384,7 +394,11 @@ export async function leaveTrip(
         .where(and(eq(memberships.tripId, tripId), ne(memberships.id, membership.id)));
 
     if (remaining) {
-        await db.delete(memberships).where(eq(memberships.id, membership.id));
+        // Revoke the shared calendar feed token too (see `removeMember`).
+        await db.transaction(async (tx) => {
+            await tx.delete(memberships).where(eq(memberships.id, membership.id));
+            await tx.update(trips).set({ calendarToken: null }).where(eq(trips.id, tripId));
+        });
     } else {
         await db.transaction((tx) => deleteTripRows(tx, tripId));
     }

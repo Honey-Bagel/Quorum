@@ -151,6 +151,17 @@ export async function lockDates(
 
     if (!option) return { error: "That option is no longer in the poll." };
 
+    // Already locked to exactly this range (a double submit): nothing changed,
+    // so nothing to announce. Any *different* range is a real change and is
+    // always announced — see the dedupe note on the card below.
+    const [current] = await db
+        .select({ startDate: trips.startDate, endDate: trips.endDate })
+        .from(trips)
+        .where(eq(trips.id, tripId));
+    if (current?.startDate === option.startDate && current?.endDate === option.endDate) {
+        return { ok: true };
+    }
+
     await db
         .update(trips)
         .set({ startDate: option.startDate, endDate: option.endDate })
@@ -170,10 +181,14 @@ export async function lockDates(
         tripId,
         kind: "dates_set",
         body: `Trip dates set: ${range}. ${total} ${total === 1 ? "vote" : "votes"} were cast for this option.`,
+        // No time-window dedupe: it keys on kind alone, so re-locking to a
+        // corrected range within a minute would be silently swallowed and the
+        // group would keep the wrong dates. Repeats of the same range are
+        // already stopped by the equality check above.
+        dedupeWithinMs: 0,
     });
 
-    // Email + Discord only when the card was actually written, so a double
-    // submit cannot announce the same dates twice.
+    // Email + Discord only when the card was actually written.
     if (written) {
         notifyTrip(tripId, {
             type: "dates_set",

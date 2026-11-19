@@ -27,7 +27,7 @@
  * lives under `/api/cron/` where that is obvious.
  */
 
-import { and, isNotNull, lt } from "drizzle-orm";
+import { and, isNotNull, isNull, lt, notLike } from "drizzle-orm";
 import { db } from "@/db";
 import { trips } from "@/db/schema";
 import { notifyTrip } from "@/lib/notify";
@@ -35,6 +35,7 @@ import { quorumIsMet } from "@/lib/commitment";
 import { writeSystemCard } from "@/lib/messages";
 import { deadlineStatus } from "@/lib/format";
 import { cronGuard } from "@/lib/cron-auth";
+import { EXAMPLE_CODE_PREFIX } from "@/lib/example-seed";
 
 /** How far ahead to warn. One day: the deadline is tomorrow or already here. */
 const WARN_WITHIN_MS = 36 * 60 * 60 * 1000;
@@ -64,6 +65,10 @@ export async function GET(request: Request) {
             and(
                 isNotNull(trips.decisionDeadline),
                 lt(trips.decisionDeadline, new Date(now + WARN_WITHIN_MS)),
+                // Archived trips are done, and example trips are fiction:
+                // neither should send anyone a deadline notice.
+                isNull(trips.archivedAt),
+                notLike(trips.inviteCode, `${EXAMPLE_CODE_PREFIX}%`),
             ),
         );
 
