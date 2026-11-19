@@ -15,7 +15,16 @@ ten-week build. 557 tests pass; migration 0004 is applied to the live DB.
 - **C. Notifications** — `notifyTrip` fan-out, Discord webhook, Resend email,
   realtime chat (Broadcast signal), calendar subscription feed.
 - **D. Maps** — PlacePicker, trip map, offline airport origins, timezone lookup
-  from coordinates.
+  from coordinates. Follow-up (2026-11-19): "Pick on map" pin dialog
+  (`MapPinPicker`, `pin.ts`), free Google Maps directions deep links
+  (`mapsDirectionsUrl`, "Directions from your stay", "Airport → your stay"),
+  a per-day plan with numbered pins and legs (`day-plan.ts`, `DayPlanPanel`),
+  and airport pickups on the map with a shared-ride link (`pickup-plan.ts`).
+  No paid Google APIs (no Routes/Directions/Geocoding calls).
+- **Verified 2026-11-19:** `npm run build` passes; every trip screen, the trip
+  list and `/account` load in a browser against the live DB with no console
+  errors (demo account, session made with `signInWithPassword` server-side);
+  Frankfurter rates fetch live. Maps themselves still need a key to see.
 - **E. Account / lifecycle / onboarding** — `/account`, data export, account
   deletion, archive/delete trip, trip-list status, onboarding checklist,
   example trip, invite OG images, 10 member colours, web manifest.
