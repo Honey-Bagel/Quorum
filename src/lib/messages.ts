@@ -294,6 +294,24 @@ export async function writeSystemCard(args: {
         const window = args.dedupeWithinMs ?? 60_000;
         const since = new Date(Date.now() - window);
 
+        // A window of 0 means "every call is a distinct event" (two payments a
+        // second apart are two payments). Skip the lock and the lookup: with
+        // them, a concurrent second call waits on the lock, then finds the
+        // first call's row — written after `since` was taken — and is wrongly
+        // suppressed. Found by a live-database check.
+        if (window <= 0) {
+            await db.insert(messages).values({
+                tripId: args.tripId,
+                authorId: null,
+                systemKind: args.kind,
+                body: args.body,
+                refType: args.refType ?? null,
+                refId: args.refId ?? null,
+            });
+            await broadcastChatChanged(args.tripId);
+            return true;
+        }
+
         // The check and the insert run under a per-(trip, kind) advisory lock.
         // Without it two simultaneous callers both see "no recent card" and
         // both write one — and both would then announce. The lock makes the
