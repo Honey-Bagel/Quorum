@@ -8,8 +8,11 @@
 
 import { useMemo } from "react";
 import { CircleAlert } from "lucide-react";
+import { DayPlanPanel, type DayPlanStart } from "@/components/places/DayPlanPanel";
 import { LazyPlaceMap } from "@/components/places/LazyPlaceMap";
 import type { MapPoint } from "@/components/places/PlaceMap";
+import { buildDayPlans } from "@/lib/places/day-plan";
+import { mapsEnabled } from "@/lib/places/loader";
 import { mapsSearchUrl } from "@/lib/places/maps-links";
 
 interface Placed {
@@ -20,9 +23,40 @@ interface Placed {
     placeLat?: number | null;
     placeLng?: number | null;
     when: string | null;
+    status?: string | null;
+    startsAtMs?: number | null;
 }
 
-export function ActivitiesMapView({ activities }: { activities: Placed[] }) {
+export function ActivitiesMapView({
+    activities,
+    zone,
+    viewerStay,
+}: {
+    activities: Placed[];
+    /** The trip's IANA zone: days and times are read in it, never the browser's. */
+    zone: string;
+    /** The viewer's own stay, where each day starts. */
+    viewerStay: DayPlanStart | null;
+}) {
+    const plans = useMemo(
+        () =>
+            buildDayPlans(
+                activities.map((a) => ({
+                    id: a.id,
+                    title: a.title,
+                    status: a.status,
+                    placeName: a.placeName,
+                    placeId: a.placeId,
+                    placeLat: a.placeLat,
+                    placeLng: a.placeLng,
+                    startsAtMs: a.startsAtMs ?? null,
+                })),
+                zone,
+                viewerStay,
+            ),
+        [activities, zone, viewerStay],
+    );
+
     const placed = useMemo(
         () =>
             activities.filter(
@@ -54,18 +88,36 @@ export function ActivitiesMapView({ activities }: { activities: Placed[] }) {
     const unpinned = activities.length - placed.length;
 
     return (
-        <section className="q-card p-5 sm:p-6" aria-labelledby="activities-map-heading">
-            <h2 id="activities-map-heading" className="q-card-title">
-                Activities on the map
+        <section className="q-card p-5 sm:p-6" aria-labelledby="day-plan-heading">
+            <h2 id="day-plan-heading" className="q-card-title">
+                Day plan
+            </h2>
+            <p className="q-caption mt-1.5 mb-4">
+                One day at a time, in the order it happens
+                {viewerStay ? `, starting from ${viewerStay.name}` : ""}. Distances are straight
+                lines.
+            </p>
+            <DayPlanPanel
+                plans={plans}
+                start={viewerStay}
+                mapLabel="Map of one day's activities in time order"
+                eager
+            />
+
+            <h2
+                id="activities-map-heading"
+                className="q-card-title mt-6 pt-5 border-t border-[var(--border)]"
+            >
+                {mapsEnabled() ? "All activity places" : "Activity places"}
             </h2>
 
-            {points.length > 0 ? (
+            {points.length > 0 && mapsEnabled() ? (
                 <div className="mt-4">
-                    <LazyPlaceMap points={points} label="Map of activity places" eager />
+                    <LazyPlaceMap points={points} label="Map of activity places" />
                 </div>
-            ) : (
+            ) : points.length === 0 ? (
                 <p className="q-caption mt-2">No activity here has a place picked yet.</p>
-            )}
+            ) : null}
 
             {placed.length > 0 && (
                 <ul className="flex flex-col gap-2 mt-4">

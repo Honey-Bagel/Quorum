@@ -311,8 +311,8 @@ describe("referenceInstantMs", () => {
 });
 
 describe("memberLineColor", () => {
-    it("wraps like the avatar pastels", () => {
-        expect(memberLineColor(1)).toBe(memberLineColor(7));
+    it("wraps at ten like the avatar pastels", () => {
+        expect(memberLineColor(1)).toBe(memberLineColor(11));
         expect(memberLineColor(1)).not.toBe(memberLineColor(2));
     });
 });

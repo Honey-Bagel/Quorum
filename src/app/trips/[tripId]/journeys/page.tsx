@@ -11,14 +11,18 @@
  */
 
 import {
+    arrivalEventsOf,
     buildTimeline,
     dropOneRows,
     listJourneys,
-    pickupSuggestions,
     type JourneyRow,
     type SegmentRow,
 } from "@/lib/journeys";
 import { listLodging, lodgingCentsByMember } from "@/lib/lodging";
+import { loadLodgingPlaces } from "@/lib/places/map-data";
+import { lookupOrigin } from "@/lib/places/airports";
+import { mapsDirectionsUrl } from "@/lib/places/maps-links";
+import { buildPickupPlans, stayKey, type PickupStay } from "@/lib/places/pickup-plan";
 import { listExpenses, toBurdenExpenses } from "@/lib/expenses";
 import { dateTime, inZone, zoneAbbrev } from "@/lib/format";
 import { minorToInput } from "@/lib/money";
@@ -46,6 +50,7 @@ export default async function JourneysPage({
         [trip],
         { rows: lodgingRows },
         { rows: expenseRows, roster },
+        lodgingPlaces,
     ] = await Promise.all([
         listJourneys(tripId),
         db
@@ -58,6 +63,7 @@ export default async function JourneysPage({
             .where(eq(trips.id, tripId)),
         listLodging(tripId),
         listExpenses(tripId),
+        loadLodgingPlaces(tripId),
     ]);
 
     // Plain values for the what-if preview, built from the same rows the
@@ -83,7 +89,30 @@ export default async function JourneysPage({
 
     const timeline = buildTimeline(journeys, zone);
     const dropOne = timeline ? dropOneRows(timeline.overlap, journeys) : [];
-    const pickups = pickupSuggestions(journeys);
+
+    // Each member's stay, for the shared-ride line and their own airport link.
+    const stayOf: Record<string, PickupStay | null> = {};
+    for (const [id, p] of Object.entries(lodgingPlaces.byMembership)) {
+        stayOf[id] =
+            p.placeLat !== null && p.placeLng !== null
+                ? {
+                      name: p.placeName,
+                      placeId: p.placeId,
+                      lat: p.placeLat,
+                      lng: p.placeLng,
+                      key: stayKey({ placeId: p.placeId, lat: p.placeLat, lng: p.placeLng }),
+                  }
+                : null;
+    }
+    const pickups = buildPickupPlans({
+        events: arrivalEventsOf(journeys),
+        names: Object.fromEntries(
+            journeys.map((j) => [j.membershipId, j.displayName.trim().split(/\s+/)[0] || "Someone"]),
+        ),
+        stays: stayOf,
+        zone,
+        airportFor: (location) => lookupOrigin(location),
+    });
 
     // The zone abbreviation is read at an instant inside the trip, not at
     // "now": a trip in October is PDT even when the page is opened in January,
@@ -97,7 +126,21 @@ export default async function JourneysPage({
 
     const views = journeys
         .filter((j) => j.arrival || j.departure)
-        .map((j) => toView(j, zone, trip.currency));
+        .map((j) => {
+            const view = toView(j, zone, trip.currency);
+            // "Airport to your stay", only on the viewer's own row.
+            const stay = stayOf[j.membershipId];
+            const airport = j.membershipId === membership.id ? lookupOrigin(j.arrival?.destination) : null;
+            const url =
+                airport && stay
+                    ? mapsDirectionsUrl({
+                          origin: { name: `${airport.iata} airport`, lat: airport.lat, lng: airport.lng },
+                          destination: stay,
+                          travelmode: "driving",
+                      })
+                    : null;
+            return url ? { ...view, airportToStay: { url, label: "Airport → your stay" } } : view;
+        });
 
     const members = journeys.map((j) => ({
         membershipId: j.membershipId,
@@ -131,7 +174,7 @@ export default async function JourneysPage({
                                 actualHours={timeline.overlap.window.hours}
                             />
                         )}
-                        <PickupSuggestions suggestions={pickups} timezone={zone} />
+                        <PickupSuggestions plans={pickups} />
                     </div>
                 </div>
             )}

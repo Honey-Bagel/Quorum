@@ -20,6 +20,7 @@ import { getTripContext } from "@/lib/trips";
 import { loadActivityPlaces } from "@/lib/places/map-data";
 import { inZone, money, zoneAbbrev } from "@/lib/format";
 import { minorToInput } from "@/lib/money";
+import { activityDirections } from "@/lib/places/maps-links";
 import { ActivitiesScreen, type ActivityView } from "@/components/ActivitiesScreen";
 
 export const metadata = { title: "Activities" };
@@ -63,6 +64,7 @@ export default async function ActivitiesPage({
         placeId: places.byActivity[a.id]?.placeId ?? null,
         placeLat: places.byActivity[a.id]?.lat ?? null,
         placeLng: places.byActivity[a.id]?.lng ?? null,
+        directions: placeDirections(a.placeName, places.byActivity[a.id], places),
         costLabel:
             typeof a.estimatedCostCents === "number"
                 ? money(a.estimatedCostCents, { currency: trip.currency })
@@ -93,6 +95,8 @@ export default async function ActivitiesPage({
             tripId={tripId}
             activities={views}
             destination={places.destination}
+            zone={zone}
+            viewerStay={places.viewerStay}
             viewerIsOrganizer={membership.role === "organizer"}
             // "Portland · PST", as the overview timeline labels it — not the
             // raw IANA name. Read inside the trip, so October reads PDT.
@@ -118,6 +122,20 @@ export default async function ActivitiesPage({
                     : null
             }
         />
+    );
+}
+
+/** "Directions from your stay" for an activity with a picked place. */
+function placeDirections(
+    placeName: string | null,
+    spot: { placeId: string | null; lat: number | null; lng: number | null } | undefined,
+    places: Awaited<ReturnType<typeof loadActivityPlaces>>,
+) {
+    if (!spot || spot.lat === null || spot.lng === null) return null;
+    return activityDirections(
+        { name: placeName, placeId: spot.placeId, lat: spot.lat, lng: spot.lng },
+        places.viewerStay,
+        places.destination,
     );
 }
 

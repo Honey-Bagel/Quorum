@@ -17,6 +17,7 @@ import { requireMembership } from "@/lib/auth";
 import { lookupOrigin } from "./airports";
 import { timezoneForCoords } from "./timezone";
 import { mapsSearchUrl } from "./maps-links";
+import type { PlanActivity, PlanStart } from "./day-plan";
 import {
     buildOriginRows,
     groupStays,
@@ -41,10 +42,29 @@ export interface TripMapData {
     unplacedOrigins: string[];
     stays: StayPin[];
     activityPins: ActivityPin[];
+    /** The viewer's own stay, where their day plan starts; null when none is picked. */
+    viewerStay: PlanStart | null;
+    /** Every non-cancelled activity, for the day plan (which counts the undated ones). */
+    planActivities: PlanActivity[];
+}
+
+/** The viewer's first lodging place with coordinates. */
+function viewerStayOf(
+    rows: { membershipId: string; placeName: string | null; placeId: string | null; lat: number | null; lng: number | null }[],
+    membershipId: string,
+): PlanStart | null {
+    const mine = rows.find((r) => r.membershipId === membershipId && r.lat !== null && r.lng !== null);
+    if (!mine) return null;
+    return {
+        name: mine.placeName?.trim() || "Your stay",
+        placeId: mine.placeId,
+        lat: mine.lat as number,
+        lng: mine.lng as number,
+    };
 }
 
 export async function loadTripMapData(tripId: string): Promise<TripMapData> {
-    await requireMembership(tripId);
+    const { membership: viewer } = await requireMembership(tripId);
 
     const [[trip], memberRows, stayRows, activityRows] = await Promise.all([
         db.select().from(trips).where(eq(trips.id, tripId)),
@@ -66,6 +86,7 @@ export async function loadTripMapData(tripId: string): Promise<TripMapData> {
             .orderBy(asc(memberships.joinedAt), asc(segments.datetimeUtc)),
         db
             .select({
+                membershipId: lodging.membershipId,
                 name: users.displayName,
                 placeName: lodging.placeName,
                 placeId: lodging.placeId,
@@ -85,6 +106,7 @@ export async function loadTripMapData(tripId: string): Promise<TripMapData> {
                 placeId: activities.placeId,
                 lat: activities.placeLat,
                 lng: activities.placeLng,
+                startsAtUtc: activities.startsAtUtc,
             })
             .from(activities)
             .where(and(eq(activities.tripId, tripId), ne(activities.status, "cancelled")))
@@ -167,6 +189,16 @@ export async function loadTripMapData(tripId: string): Promise<TripMapData> {
                 lng: s.lng,
             })),
         ),
+        viewerStay: viewerStayOf(stayRows, viewer.id),
+        planActivities: activityRows.map((a) => ({
+            id: a.id,
+            title: a.title,
+            placeName: a.placeName,
+            placeId: a.placeId,
+            placeLat: a.lat,
+            placeLng: a.lng,
+            startsAtMs: a.startsAtUtc?.getTime() ?? null,
+        })),
         activityPins: activityRows.flatMap((a) =>
             a.lat !== null && a.lng !== null
                 ? [
@@ -191,16 +223,23 @@ export async function loadTripMapData(tripId: string): Promise<TripMapData> {
 
 export interface ActivityPlaces {
     byActivity: Record<string, { placeId: string | null; lat: number | null; lng: number | null }>;
-    destination: { lat: number; lng: number } | null;
+    destination: { lat: number; lng: number; name: string; placeId: string | null } | null;
+    /** The viewer's own stay, for directions and the day plan. */
+    viewerStay: PlanStart | null;
 }
 
 /** Coordinates for the Activities screen: the place columns the shared list read omits. */
 export async function loadActivityPlaces(tripId: string): Promise<ActivityPlaces> {
-    await requireMembership(tripId);
+    const { membership } = await requireMembership(tripId);
 
-    const [[trip], rows] = await Promise.all([
+    const [[trip], rows, stayRows] = await Promise.all([
         db
-            .select({ lat: trips.destinationLat, lng: trips.destinationLng })
+            .select({
+                lat: trips.destinationLat,
+                lng: trips.destinationLng,
+                name: trips.destination,
+                placeId: trips.destinationPlaceId,
+            })
             .from(trips)
             .where(eq(trips.id, tripId)),
         db
@@ -212,6 +251,16 @@ export async function loadActivityPlaces(tripId: string): Promise<ActivityPlaces
             })
             .from(activities)
             .where(eq(activities.tripId, tripId)),
+        db
+            .select({
+                membershipId: lodging.membershipId,
+                placeName: lodging.placeName,
+                placeId: lodging.placeId,
+                lat: lodging.placeLat,
+                lng: lodging.placeLng,
+            })
+            .from(lodging)
+            .where(eq(lodging.membershipId, membership.id)),
     ]);
 
     return {
@@ -219,7 +268,10 @@ export async function loadActivityPlaces(tripId: string): Promise<ActivityPlaces
             rows.map((r) => [r.id, { placeId: r.placeId, lat: r.lat, lng: r.lng }]),
         ),
         destination:
-            trip && trip.lat !== null && trip.lng !== null ? { lat: trip.lat, lng: trip.lng } : null,
+            trip && trip.lat !== null && trip.lng !== null
+                ? { lat: trip.lat, lng: trip.lng, name: trip.name, placeId: trip.placeId }
+                : null,
+        viewerStay: viewerStayOf(stayRows, membership.id),
     };
 }
 

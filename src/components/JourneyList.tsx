@@ -18,6 +18,7 @@ import {
     ArrowRight,
     CircleAlert,
     Clipboard,
+    Navigation,
     Pencil,
     Plane,
     Trash2,
@@ -33,6 +34,7 @@ import {
 import { deleteSegment, type DeleteSegmentState } from "@/app/trips/[tripId]/journeys/actions";
 import type { WhatIfData } from "@/components/WhatIfPreview";
 import { money } from "@/lib/format";
+import type { DirectionsLink } from "@/lib/places/maps-links";
 
 /** Shape the server page hands down; times pre-formatted in the trip zone. */
 export interface JourneyView {
@@ -49,6 +51,8 @@ export interface JourneyView {
     /** "¥12,000 · converted at 0.0067" when a leg was entered in another currency. */
     costNote: string | null;
     missingCost: boolean;
+    /** "Airport to your stay" link; only set on the viewer's own row. */
+    airportToStay?: DirectionsLink | null;
 }
 
 export interface LegView {
@@ -503,6 +507,7 @@ function JourneyRowView({
 
             <td>
                 <TimeCell leg={j.arrival} />
+                <StayLink link={j.airportToStay} />
             </td>
             <td>
                 <TimeCell leg={j.departure} />
@@ -562,6 +567,21 @@ function JourneyRowView({
                 </span>
             </td>
         </tr>
+    );
+}
+
+function StayLink({ link }: { link: DirectionsLink | null | undefined }) {
+    if (!link) return null;
+    return (
+        <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-1 inline-flex items-center gap-1 text-[13px] underline"
+        >
+            <Navigation size={12} strokeWidth={1.75} aria-hidden="true" />
+            {link.label}
+        </a>
     );
 }
 
@@ -645,6 +665,7 @@ function JourneyCard({
                     <dd className="tabular">
                         {j.arrival ? `${j.arrival.when} ${j.arrival.zoneAbbrev}` : "Not entered"}
                     </dd>
+                    <StayLink link={j.airportToStay} />
                 </div>
                 <div>
                     <dt className="q-th mb-0.5">Departs</dt>

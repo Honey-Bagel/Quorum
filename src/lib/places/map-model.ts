@@ -16,11 +16,29 @@ import {
     type LatLng,
 } from "./geo";
 
-/** Line colours with enough contrast on both the light and dark map. */
-const LINE_COLORS = ["#2e9e5b", "#8a6fd6", "#e0603f", "#d99a00", "#3b8fd9", "#d6558f"];
+/**
+ * Ten line colours, one per member colour slot, each readable on both the
+ * light and the dark map (mid-lightness, saturated; none is near white or
+ * near black). Order matches the avatar pastels so slot N lines up.
+ */
+const LINE_COLORS = [
+    "#2e9e5b", // 1 green
+    "#8a6fd6", // 2 violet
+    "#e0603f", // 3 vermilion
+    "#b87d00", // 4 amber
+    "#3b8fd9", // 5 blue
+    "#d6558f", // 6 pink
+    "#0f9396", // 7 teal
+    "#7d9114", // 8 olive
+    "#a8743f", // 9 brown
+    "#6a7f99", // 10 slate
+];
+
+export const MEMBER_LINE_COLORS: readonly string[] = LINE_COLORS;
 
 export function memberLineColor(colorIndex: number): string {
-    return LINE_COLORS[(((colorIndex - 1) % 6) + 6) % 6];
+    const n = LINE_COLORS.length;
+    return LINE_COLORS[(((colorIndex - 1) % n) + n) % n];
 }
 
 export interface OriginInput {
