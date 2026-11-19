@@ -21,6 +21,8 @@
 import { useId, useRef, useState } from "react";
 import { loadGoogleMaps, mapsEnabled } from "@/lib/places/loader";
 import { placeFieldNames } from "@/lib/places/parse";
+import { placeIdAfterPin } from "@/lib/places/pin";
+import { MapPinPicker, type PinResult } from "./MapPinPicker";
 
 export interface PickedPlace {
     name: string;
@@ -201,6 +203,18 @@ export function PlacePicker({
         }
     }
 
+    /** The map dialog confirmed a pin: coordinates change, the place id only if still the same place. */
+    function onPin({ lat, lng, label }: PinResult) {
+        const here = picked.lat !== null && picked.lng !== null ? { lat: picked.lat, lng: picked.lng } : null;
+        const placeId = placeIdAfterPin(picked.placeId, here, { lat, lng });
+        seq.current++;
+        setOpen(false);
+        setOptions([]);
+        setText(label);
+        setPicked({ placeId, lat, lng });
+        onSelect?.({ name: label, address: "", placeId, lat, lng });
+    }
+
     function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
         if (e.key === "ArrowDown") {
             if (options.length === 0) return;
@@ -265,6 +279,17 @@ export function PlacePicker({
 
             {enabled && (
                 <>
+                    <MapPinPicker
+                        label={text}
+                        point={
+                            picked.lat !== null && picked.lng !== null
+                                ? { lat: picked.lat, lng: picked.lng }
+                                : null
+                        }
+                        hasPlaceId={picked.placeId !== ""}
+                        bias={bias}
+                        onConfirm={onPin}
+                    />
                     <p className="q-sr-only" role="status" aria-live="polite">
                         {showList
                             ? `${options.length} ${options.length === 1 ? "suggestion" : "suggestions"} available`
