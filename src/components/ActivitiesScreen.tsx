@@ -36,6 +36,7 @@ import {
     Gamepad2,
     Landmark,
     MapPin,
+    Navigation,
     Music,
     Pencil,
     Plus,
@@ -50,7 +51,8 @@ import { AvatarStack } from "@/components/Avatar";
 import { ProposeActivityDialog } from "@/components/ProposeActivityDialog";
 import { ActivitiesMapView } from "@/components/places/ActivitiesMapView";
 import { mapsEnabled } from "@/lib/places/loader";
-import { mapsSearchUrl } from "@/lib/places/maps-links";
+import { mapsSearchUrl, type DirectionsLink } from "@/lib/places/maps-links";
+import type { DayPlanStart } from "@/components/places/DayPlanPanel";
 import { RsvpControl, StatusControl, DeleteActivityButton } from "@/components/ActivityControls";
 import type { ActivityStatus, RsvpState, WindowFit } from "@/lib/activity-kinds";
 
@@ -66,6 +68,8 @@ export interface ActivityView {
     placeId?: string | null;
     placeLat?: number | null;
     placeLng?: number | null;
+    /** "Directions from your stay" and its link, precomputed on the server. */
+    directions?: DirectionsLink | null;
     costLabel: string | null;
     /** "$120.00 in expenses, split 3 ways", when the activity feeds one. */
     expenseLabel: string | null;
@@ -115,6 +119,8 @@ export function ActivitiesScreen({
     zoneLabel,
     strip,
     destination,
+    zone,
+    viewerStay = null,
 }: {
     tripId: string;
     activities: ActivityView[];
@@ -123,6 +129,10 @@ export function ActivitiesScreen({
     viewerIsOrganizer: boolean;
     zoneLabel: string;
     strip: StripModel | null;
+    /** The trip's IANA zone, for the day plan's days and times. */
+    zone: string;
+    /** The viewer's own stay; the day plan starts there. */
+    viewerStay?: DayPlanStart | null;
 }) {
     const [filter, setFilter] = useState<Filter>("all");
     const [view, setView] = useState<"list" | "map">("list");
@@ -217,7 +227,7 @@ export function ActivitiesScreen({
                     </div>
 
                     {/* Only offered when a map can actually render and something is pinned. */}
-                    {mapsEnabled() && visible.some((a) => a.placeLat != null) && (
+                    {visible.some((a) => a.placeLat != null || a.startsAtMs != null) && (
                         <div className="flex items-center gap-2.5" role="group" aria-label="View">
                             {(["list", "map"] as const).map((m) => (
                                 <button
@@ -227,7 +237,7 @@ export function ActivitiesScreen({
                                     aria-pressed={view === m}
                                     onClick={() => setView(m)}
                                 >
-                                    {m === "list" ? "List" : "Map"}
+                                    {m === "list" ? "List" : mapsEnabled() ? "Map" : "Day plan"}
                                 </button>
                             ))}
                         </div>
@@ -235,7 +245,9 @@ export function ActivitiesScreen({
                 </div>
             )}
 
-            {view === "map" && <ActivitiesMapView activities={visible} />}
+            {view === "map" && (
+                <ActivitiesMapView activities={visible} zone={zone} viewerStay={viewerStay} />
+            )}
 
             {/* ===== OverlapStrip ===== */}
             {strip && (
@@ -565,6 +577,21 @@ function ActivityCard({
                                 >
                                     Open in Maps
                                     <span className="q-sr-only"> ({a.placeName})</span>
+                                </a>
+                            </>
+                        )}
+                        {a.directions && (
+                            <>
+                                {" · "}
+                                <a
+                                    href={a.directions.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline inline-flex items-center gap-1"
+                                >
+                                    <Navigation size={12} strokeWidth={1.75} aria-hidden="true" />
+                                    {a.directions.label}
+                                    <span className="q-sr-only"> to {a.placeName}</span>
                                 </a>
                             </>
                         )}

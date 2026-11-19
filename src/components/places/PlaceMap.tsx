@@ -20,7 +20,7 @@ import { greatCircleMidpoint } from "@/lib/places/geo";
 
 export interface MapPoint {
     id: string;
-    kind: "destination" | "lodging" | "activity" | "origin";
+    kind: "destination" | "lodging" | "activity" | "origin" | "airport";
     label: string;
     detail?: string;
     lat: number;
@@ -37,14 +37,19 @@ export interface MapLine {
     from: { lat: number; lng: number };
     to: { lat: number; lng: number };
     color: string;
+    /** Great-circle arc (flights). Day plans and pickups use straight lines. */
+    geodesic?: boolean;
+    /** Dashed stroke, for a leg that is a suggestion rather than a booked route. */
+    dashed?: boolean;
 }
 
-const GLYPH = { destination: "★", lodging: "⌂", activity: "•", origin: "" } as const;
+const GLYPH = { destination: "★", lodging: "⌂", activity: "•", origin: "", airport: "✈" } as const;
 const KIND_NAME = {
     destination: "Destination",
     lodging: "Lodging",
     activity: "Activity",
     origin: "Coming from",
+    airport: "Airport",
 } as const;
 
 function pinElement(p: MapPoint): HTMLElement {
@@ -68,7 +73,7 @@ function pinElement(p: MapPoint): HTMLElement {
         palette;
     wrap.appendChild(dot);
 
-    if (p.kind === "destination" || p.kind === "origin") {
+    if (p.kind === "destination" || p.kind === "origin" || p.kind === "airport") {
         const label = document.createElement("div");
         label.textContent = p.label;
         label.style.cssText =
@@ -181,16 +186,30 @@ export function PlaceMap({
                     const line = new Polyline({
                         map: instance,
                         path: [l.from, l.to],
-                        geodesic: true,
+                        geodesic: l.geodesic ?? true,
                         strokeColor: l.color,
-                        strokeOpacity: 0.85,
+                        strokeOpacity: l.dashed ? 0 : 0.85,
                         strokeWeight: 3,
+                        icons: l.dashed
+                            ? [
+                                  {
+                                      icon: {
+                                          path: "M 0,-1 0,1",
+                                          strokeOpacity: 0.85,
+                                          strokeColor: l.color,
+                                          scale: 3,
+                                      },
+                                      offset: "0",
+                                      repeat: "12px",
+                                  },
+                              ]
+                            : undefined,
                     });
                     cleanups.push(() => line.setMap(null));
                     bounds.extend(l.from);
                     bounds.extend(l.to);
                     // A long geodesic bulges past its endpoints; fit its middle too.
-                    bounds.extend(greatCircleMidpoint(l.from, l.to));
+                    if (l.geodesic ?? true) bounds.extend(greatCircleMidpoint(l.from, l.to));
                 }
 
                 if (points.length === 1 && lines.length === 0) {

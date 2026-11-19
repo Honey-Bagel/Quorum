@@ -15,6 +15,8 @@ import { mapsSearchUrl } from "@/lib/places/maps-links";
 import { mapsEnabled } from "@/lib/places/loader";
 import { initialsOf, memberTone } from "@/components/Avatar";
 import { LazyPlaceMap } from "@/components/places/LazyPlaceMap";
+import { DayPlanPanel } from "@/components/places/DayPlanPanel";
+import { buildDayPlans } from "@/lib/places/day-plan";
 import type { MapLine, MapPoint } from "@/components/places/PlaceMap";
 
 function stayUrl(s: { placeName: string; placeId: string | null; lat: number; lng: number }) {
@@ -23,7 +25,9 @@ function stayUrl(s: { placeName: string; placeId: string | null; lat: number; ln
 
 export async function TripMapSection({ tripId }: { tripId: string }) {
     const data = await loadTripMapData(tripId);
-    const { destination, origins, unplacedOrigins, stays, activityPins } = data;
+    const { destination, origins, unplacedOrigins, stays, activityPins, viewerStay, planActivities } =
+        data;
+    const plans = destination ? buildDayPlans(planActivities, destination.zone, viewerStay) : null;
 
     if (!destination && stays.length === 0 && activityPins.length === 0) return null;
 
@@ -131,6 +135,17 @@ export async function TripMapSection({ tripId }: { tripId: string }) {
                         journey origin to include them.
                     </span>
                 </p>
+            )}
+
+            {plans && (plans.days.length > 0 || plans.undated > 0) && (
+                <div className="mt-5 pt-5 border-t border-[var(--border)]">
+                    <h3 className="text-[13px] font-semibold mb-3">Day plan</h3>
+                    <DayPlanPanel
+                        plans={plans}
+                        start={viewerStay}
+                        mapLabel="Map of one day's activities in time order"
+                    />
+                </div>
             )}
 
             {(stays.length > 0 || activityPins.length > 0) && (

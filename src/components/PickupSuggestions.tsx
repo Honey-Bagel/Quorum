@@ -1,24 +1,62 @@
 /**
- * Shared airport pickups — arrivals landing within 90 minutes of each other at
+ * Shared airport pickups: arrivals landing within 90 minutes of each other at
  * the same airport, from `clusterArrivals`.
  *
- * Another solver output that nothing rendered until now. Clusters only ever
- * form within one location, so this never suggests sharing a ride between two
- * airports.
+ * Clusters only ever form within one location, so this never suggests sharing
+ * a ride between two airports. Each cluster reads as text first (who lands
+ * when, and a Shared ride directions link once two or more share a stay); the
+ * map, when a Google key is set, shows the same airport pins and airport to
+ * stay lines (invariant 6: the map adds nothing the text does not say).
+ * Times arrive formatted in the trip zone (invariant 2).
  */
 
-import { Car } from "lucide-react";
-import { timeOnly } from "@/lib/format";
-import type { PickupSuggestion } from "@/lib/journeys";
+import { Car, Navigation } from "lucide-react";
+import { LazyPlaceMap } from "@/components/places/LazyPlaceMap";
+import type { MapLine, MapPoint } from "@/components/places/PlaceMap";
+import { mapsEnabled } from "@/lib/places/loader";
+import type { PickupPlan } from "@/lib/places/pickup-plan";
 
-export function PickupSuggestions({
-    suggestions,
-    timezone,
-}: {
-    suggestions: PickupSuggestion[];
-    timezone: string;
-}) {
-    if (suggestions.length === 0) return null;
+const RIDE_COLOR = "#3b8fd9";
+
+export function PickupSuggestions({ plans }: { plans: PickupPlan[] }) {
+    if (plans.length === 0) return null;
+
+    const points: MapPoint[] = [];
+    const lines: MapLine[] = [];
+    const seenStays = new Set<string>();
+
+    for (const p of plans) {
+        if (!p.airport) continue;
+        points.push({
+            id: `airport-${p.key}`,
+            kind: "airport",
+            label: `${p.airport.iata} · ${p.whoLands}`,
+            detail: `${p.airport.city}. Lands: ${p.whoLands}`,
+            lat: p.airport.lat,
+            lng: p.airport.lng,
+        });
+        if (p.stay) {
+            if (!seenStays.has(p.stay.key)) {
+                seenStays.add(p.stay.key);
+                points.push({
+                    id: `stay-${p.stay.key}`,
+                    kind: "lodging",
+                    label: p.stay.name?.trim() || "Shared stay",
+                    detail: "Where the shared ride goes",
+                    lat: p.stay.lat,
+                    lng: p.stay.lng,
+                });
+            }
+            lines.push({
+                id: `ride-${p.key}`,
+                from: { lat: p.airport.lat, lng: p.airport.lng },
+                to: { lat: p.stay.lat, lng: p.stay.lng },
+                color: RIDE_COLOR,
+                geodesic: false,
+                dashed: true,
+            });
+        }
+    }
 
     return (
         <section className="q-card p-5 sm:p-6" aria-labelledby="pickups-heading">
@@ -34,17 +72,48 @@ export function PickupSuggestions({
                 </h2>
             </div>
 
+            {mapsEnabled() && points.length > 0 && (
+                <div className="mt-4">
+                    <LazyPlaceMap
+                        points={points}
+                        lines={lines}
+                        label="Map of airports where arrivals could share a ride, and the stay they would go to"
+                    />
+                </div>
+            )}
+
             <ul className="mt-4 space-y-3.5">
-                {suggestions.map((s) => (
-                    <li key={`${s.location ?? "unknown"}-${s.startsAt}`} className="text-[13px]">
+                {plans.map((p) => (
+                    <li key={p.key} className="text-[13px]">
                         <p className="font-medium">
-                            {joinNames(s.memberNames)} land
-                            {s.location ? ` at ${s.location}` : ""} within{" "}
-                            <span className="tabular">{s.spanMinutes} min</span> of each other
+                            {joinNames(p.arrivals.map((a) => a.name))} land
+                            {p.location ? ` at ${p.location}` : ""} within{" "}
+                            <span className="tabular">{p.spanMinutes} min</span> of each other
                         </p>
-                        <p className="q-caption mt-0.5 tabular">
-                            {timeOnly(s.startsAt, timezone)} – {timeOnly(s.endsAt, timezone)}
-                        </p>
+                        <p className="q-caption mt-0.5 tabular">{p.whoLands}</p>
+                        {p.directionsUrl && p.stay && (
+                            <p className="q-caption mt-0.5">
+                                <a
+                                    href={p.directionsUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline inline-flex items-center gap-1"
+                                >
+                                    <Navigation size={12} strokeWidth={1.75} aria-hidden="true" />
+                                    Shared ride: directions
+                                    <span className="q-sr-only">
+                                        {" "}
+                                        from {p.airport?.iata} to {p.stay.name?.trim() || "the stay"}
+                                    </span>
+                                </a>
+                                {p.distance && (
+                                    <span className="tabular">
+                                        {" · "}
+                                        {p.distance} to {p.stay.name?.trim() || "the stay"}
+                                    </span>
+                                )}
+                            </p>
+                        )}
                     </li>
                 ))}
             </ul>
