@@ -47,3 +47,6 @@ next-env.d.ts
 
 # Agent worktrees
 /.claude/worktrees/
+
+# Playwright MCP scratch (screenshots, session code)
+/.playwright-mcp/

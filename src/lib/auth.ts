@@ -15,6 +15,8 @@ import { db } from "@/db";
 import { memberships, users } from "@/db/schema";
 import { createServerSupabase } from "./supabase";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export class NotAuthenticatedError extends Error {
     constructor() {
         super("Not signed in.");
@@ -98,6 +100,11 @@ export async function requireUser() {
  */
 export async function requireMembership(tripId: string) {
     const user = await requireUser();
+
+    // A tripId that is not a uuid (a mistyped URL, `/trips/journeys`) would
+    // reach Postgres as invalid uuid input and surface as a 500. It cannot
+    // name a trip, so it gets the same answer as any trip you are not in.
+    if (!UUID.test(tripId)) throw new NotAMemberError();
 
     const [membership] = await db
         .select()
