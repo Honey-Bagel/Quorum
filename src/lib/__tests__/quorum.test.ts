@@ -206,21 +206,21 @@ describe("buildQuorumModel — interested and out", () => {
 
 describe("buildQuorumModel — nextThreshold", () => {
     it("reports how many more people would close the nearest pledge", () => {
-        // One pledge needing 2 others, nobody else in the set: the set has to
-        // reach 3 counting the pledger, and it is at 0.
+        // One pledge needing 2 others, nobody else in the set: 2 more people
+        // close it. The pledger is not one of them; they already said yes.
         const model = buildQuorumModel([pledged("a", 2), interested("b")]);
 
         expect(model.met).toBe(false);
-        expect(model.nextThreshold).toEqual({ threshold: 2, needed: 3 });
+        expect(model.nextThreshold).toEqual({ threshold: 2, needed: 2 });
     });
 
     it("picks the pledge closest to closing, not the largest", () => {
         const model = buildQuorumModel([pledged("a", 6), pledged("b", 4), interested("c")]);
 
         expect(model.met).toBe(false);
-        // b needs 4 others -> set of 5; a needs 6 -> set of 7. b is closer.
+        // b needs 4 others, a needs 6, and the set supplies none. b is closer.
         expect(model.nextThreshold?.threshold).toBe(4);
-        expect(model.nextThreshold?.needed).toBe(5);
+        expect(model.nextThreshold?.needed).toBe(4);
     });
 
     it("is null once quorum is met", () => {
@@ -239,8 +239,21 @@ describe("buildQuorumModel — nextThreshold", () => {
         const model = buildQuorumModel([pledged("a", 2), pledged("b", 5), interested("c")]);
 
         // Neither closes, so the set is empty and both measure against zero.
-        expect(model.members.find((m) => m.memberId === "a")?.shortBy).toBe(3);
-        expect(model.members.find((m) => m.memberId === "b")?.shortBy).toBe(6);
+        expect(model.members.find((m) => m.memberId === "a")?.shortBy).toBe(2);
+        expect(model.members.find((m) => m.memberId === "b")?.shortBy).toBe(5);
+    });
+
+    it("a lone pledge needing one other needs exactly one more person", () => {
+        // The case found in the browser: "I'll book if 1 other does" on a
+        // two-person trip said "2 more people to close it".
+        const model = buildQuorumModel([pledged("a", 1), interested("b")]);
+        expect(model.nextThreshold).toEqual({ threshold: 1, needed: 1 });
+        expect(model.members.find((m) => m.memberId === "a")?.shortBy).toBe(1);
+    });
+
+    it("counts committed members as others already in", () => {
+        const model = buildQuorumModel([pledged("a", 3), committed("x"), interested("b")]);
+        expect(model.nextThreshold?.needed).toBe(2);
     });
 
     it("gives a satisfied pledger a shortfall of zero", () => {
@@ -329,7 +342,7 @@ describe("buildQuorumModel — degenerate input", () => {
         const model = buildQuorumModel([pledged("a", 9), committed("x"), committed("y")]);
         const a = model.members.find((m) => m.memberId === "a");
 
-        expect(a?.shortBy).toBe(8);
+        expect(a?.shortBy).toBe(7);
         expect(a?.shortBy).toBeGreaterThanOrEqual(0);
     });
 

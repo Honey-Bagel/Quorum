@@ -91,7 +91,9 @@ export function deriveChecklist(input: ChecklistInput): Checklist {
             scope: "personal",
             label: "Pledge or mark booked",
             hint: "Quorum counts pledges and bookings. Pledges show as counts, never as names.",
-            href: t,
+            // The pledge controls live on the overview's Quorum card; a bare
+            // link to the overview was a no-op from the overview itself.
+            href: `${t}#quorum`,
             done: input.hasCommitment,
         },
     ];

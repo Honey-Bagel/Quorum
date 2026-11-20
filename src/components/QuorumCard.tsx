@@ -49,7 +49,7 @@ export function QuorumCard({
     const hasPledges = quorum.pledgeCount > 0;
 
     return (
-        <div className="q-card p-5 flex flex-col">
+        <div id="quorum" className="q-card p-5 flex flex-col scroll-mt-24">
             <div className="flex items-start justify-between gap-3">
                 <p className="q-stat-label">Quorum</p>
                 <span className="text-[var(--text-muted)] shrink-0">

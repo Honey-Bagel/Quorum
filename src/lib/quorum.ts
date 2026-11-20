@@ -179,9 +179,13 @@ export function buildQuorumModel(members: QuorumMember[]): QuorumModel {
             .filter((p) => !satisfiedIds.has(p.memberId))
             .map((p) => ({
                 threshold: p.threshold,
-                // The pledger needs `threshold` others, so the set has to
-                // reach `threshold + 1` counting them.
-                needed: p.threshold + 1 - setSize,
+                // The pledger needs `threshold` OTHERS, and the set (which
+                // does not include an unsatisfied pledger) supplies `setSize`
+                // of them. The screen says "N more people to close it", so N
+                // counts other people only: the pledger has already said
+                // yes and joins the set the moment it closes. Always >= 1 here,
+                // since a threshold <= setSize would have survived the solve.
+                needed: p.threshold - setSize,
             }))
             .filter((p) => p.needed > 0)
             .sort((a, b) => a.needed - b.needed);
@@ -222,9 +226,9 @@ export function buildQuorumModel(members: QuorumMember[]): QuorumModel {
                 thresholdCount: m.thresholdCount,
                 role: satisfied ? "pledged_satisfied" : "pledged_unsatisfied",
                 inSet: satisfied,
-                // Measured against the set they would be joining, which
-                // already counts them when they are in it.
-                shortBy: satisfied ? 0 : Math.max(0, threshold + 1 - setSize),
+                // Other people still needed: the set they would join supplies
+                // `setSize` others (an unsatisfied pledger is not in it).
+                shortBy: satisfied ? 0 : Math.max(0, threshold - setSize),
             };
         }
 

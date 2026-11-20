@@ -85,6 +85,12 @@ function transfersCaption(settle: BalanceModel["settle"]) {
     if (n === 0 && settle.naiveCount > settle.transfers.length) {
         return `simplified from ${settle.naiveCount}`;
     }
+    // Transfers are outstanding but nothing was simplified away: say what the
+    // number means rather than falling through to "nothing to settle", which
+    // contradicted a non-zero count beside it.
+    if (settle.transfers.length > 0) {
+        return settle.transfers.length === 1 ? "settles everything" : "settle everything";
+    }
     return settle.allSquare ? "everyone is square" : "nothing to settle yet";
 }
 

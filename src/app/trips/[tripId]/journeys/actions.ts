@@ -427,6 +427,16 @@ export async function parseConfirmation(
         // An API outage or a missing key should read as "type it in yourself",
         // not as a stack trace.
         console.error("Extraction failed:", error);
+
+        // A rejected key is a setup problem, not an outage: say so, or it gets
+        // debugged as a network issue. (Found with a revoked key in .env.local.)
+        const status = (error as { status?: number } | null)?.status;
+        if (status === 401 || status === 403 || !process.env.ANTHROPIC_API_KEY) {
+            return {
+                error: "Confirmation parsing isn't set up on this server (its API key was rejected). Enter the details manually.",
+                sourceText,
+            };
+        }
         return {
             error: "Could not reach the parser just now. Enter the details manually.",
             sourceText,

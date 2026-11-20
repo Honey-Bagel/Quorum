@@ -277,6 +277,15 @@ export function PlacePicker({
             <input type="hidden" name={names.lat} value={picked.lat ?? ""} />
             <input type="hidden" name={names.lng} value={picked.lng ?? ""} />
 
+            {/* Configured but failing (key restricted, Places API off, offline):
+                say so once instead of silently dropping to a plain field. */}
+            {mapsEnabled() && unavailable && (
+                <p className="q-caption mt-1.5" role="status">
+                    Place suggestions aren&apos;t available right now. Type the place and it is
+                    saved as written.
+                </p>
+            )}
+
             {enabled && (
                 <>
                     <MapPinPicker
