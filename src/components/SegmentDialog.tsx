@@ -14,6 +14,7 @@
  */
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionSuccess } from "@/components/useActionSuccess";
 import { CircleAlert, Pencil, Sparkles, X } from "lucide-react";
 import {
     parseConfirmation,
@@ -119,11 +120,10 @@ export function SegmentDialog({
     // Close once the write succeeds; the page revalidates behind the dialog.
     // The shrink warning travels up with it — the banner belongs on the page,
     // not in a dialog that is about to disappear.
-    useEffect(() => {
-        if (!state.ok) return;
-        onSaved(state.shrink);
+    useActionSuccess(state, (result) => {
+        onSaved(result.shrink);
         onClose();
-    }, [state.ok, state.shrink, onSaved, onClose]);
+    });
 
     // Focus management: remember what opened the dialog and restore it after.
     useEffect(() => {

@@ -14,6 +14,7 @@
  */
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionSuccess } from "@/components/useActionSuccess";
 import {
     Building2,
     CircleAlert,
@@ -453,9 +454,7 @@ function LodgingDialog({
     const titleId = useId();
 
     // Close once the write succeeds; the page revalidates behind the dialog.
-    useEffect(() => {
-        if (state.ok) onClose();
-    }, [state.ok, onClose]);
+    useActionSuccess(state, () => onClose());
 
     // Focus management: remember what opened the dialog and restore it after.
     useEffect(() => {

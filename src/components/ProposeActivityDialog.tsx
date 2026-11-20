@@ -17,6 +17,7 @@
  */
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionSuccess } from "@/components/useActionSuccess";
 import { Check, CircleAlert, Moon, TriangleAlert, X } from "lucide-react";
 import {
     saveActivity,
@@ -63,9 +64,7 @@ export function ProposeActivityDialog({
         cost: activity?.editCost ?? "",
     }));
 
-    useEffect(() => {
-        if (state.ok) onClose();
-    }, [state.ok, onClose]);
+    useActionSuccess(state, () => onClose());
 
     useEffect(() => {
         lastFocused.current = document.activeElement as HTMLElement | null;

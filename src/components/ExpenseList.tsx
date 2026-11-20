@@ -21,6 +21,7 @@
  */
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useActionSuccess } from "@/components/useActionSuccess";
 import Link from "next/link";
 import {
     Bed,
@@ -1131,9 +1132,7 @@ function DeleteExpenseButton({
 
     // The row is gone from the table behind the panel; close it rather than
     // leaving a panel describing something that no longer exists.
-    useEffect(() => {
-        if (state.ok) onDeleted();
-    }, [state.ok, onDeleted]);
+    useActionSuccess(state, () => onDeleted());
 
     if (!confirming) {
         return (
@@ -1228,9 +1227,7 @@ function ExpenseDialog({
     const lastFocused = useRef<HTMLElement | null>(null);
     const titleId = useId();
 
-    useEffect(() => {
-        if (state.ok) onClose();
-    }, [state.ok, onClose]);
+    useActionSuccess(state, () => onClose());
 
     useEffect(() => {
         lastFocused.current = document.activeElement as HTMLElement | null;

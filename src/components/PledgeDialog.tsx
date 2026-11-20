@@ -23,6 +23,7 @@
  */
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionSuccess } from "@/components/useActionSuccess";
 import { Check, CircleAlert, X } from "lucide-react";
 import {
     savePledge,
@@ -377,9 +378,7 @@ function PledgeForm({
     const action = savePledge.bind(null, tripId);
     const [state, formAction, pending] = useActionState(action, EMPTY);
 
-    useEffect(() => {
-        if (state.ok) onClose();
-    }, [state.ok, onClose]);
+    useActionSuccess(state, () => onClose());
 
     return (
         <form action={formAction}>
@@ -398,9 +397,7 @@ function WithdrawForm({ tripId, onClose }: { tripId: string; onClose: () => void
     const action = withdrawPledge.bind(null, tripId);
     const [state, formAction, pending] = useActionState(action, EMPTY);
 
-    useEffect(() => {
-        if (state.ok) onClose();
-    }, [state.ok, onClose]);
+    useActionSuccess(state, () => onClose());
 
     return (
         <form action={formAction}>
@@ -427,9 +424,7 @@ function StateForm({
     const action = setCommitmentState.bind(null, tripId);
     const [state, formAction, pending] = useActionState(action, EMPTY);
 
-    useEffect(() => {
-        if (state.ok) onClose();
-    }, [state.ok, onClose]);
+    useActionSuccess(state, () => onClose());
 
     const label =
         next === "committed" ? "I'm booked" : next === "out" ? "I'm out" : "Just interested";
