@@ -15,7 +15,6 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import {
-    ArrowRight,
     CircleAlert,
     Clipboard,
     Navigation,
@@ -35,6 +34,7 @@ import { deleteSegment, type DeleteSegmentState } from "@/app/trips/[tripId]/jou
 import type { WhatIfData } from "@/components/WhatIfPreview";
 import { money } from "@/lib/format";
 import type { DirectionsLink } from "@/lib/places/maps-links";
+import { clearIntent, onIntent, peekIntent } from "@/lib/intent";
 
 /** Shape the server page hands down; times pre-formatted in the trip zone. */
 export interface JourneyView {
@@ -126,12 +126,42 @@ export function JourneyList({
         draft: SegmentDraft;
         key: number;
         previewOnly?: boolean;
-    }>(() => ({
-        open: false,
-        mode: "manual",
-        draft: emptyDraft(viewerMembershipId, defaultTimezone),
-        key: 0,
-    }));
+        pasteText?: string;
+    }>(() => {
+        // Arrived from the command palette ("Add your journey", or a pasted
+        // confirmation): open the dialog the palette asked for.
+        const intent = peekIntent(tripId, "journeys");
+        return {
+            open: Boolean(intent),
+            mode: intent?.action === "paste" ? "paste" : "manual",
+            draft: emptyDraft(viewerMembershipId, defaultTimezone),
+            key: 0,
+            pasteText: intent?.text,
+        };
+    });
+
+    // The intent above is consumed once read; the subscription catches the
+    // palette firing while this screen is already open.
+    useEffect(() => {
+        clearIntent(tripId, "journeys");
+        return onIntent(tripId, "journeys", (intent) => {
+            setShrink(null);
+            setDialog((d) => ({
+                open: true,
+                mode: intent.action === "paste" ? "paste" : "manual",
+                draft: emptyDraft(viewerMembershipId, defaultTimezone),
+                key: d.key + 1,
+                pasteText: intent.text,
+            }));
+        });
+    }, [tripId, viewerMembershipId, defaultTimezone]);
+
+    // Every leg renders in the trip's zone, so the abbreviation is the same
+    // on every row (barring a DST change mid-trip); the header carries it.
+    const tableZone =
+        journeys.find((j) => j.arrival)?.arrival?.zoneAbbrev ??
+        journeys.find((j) => j.departure)?.departure?.zoneAbbrev ??
+        null;
 
     const counts = useMemo(
         () => ({
@@ -333,20 +363,21 @@ export function JourneyList({
                             role="group"
                             aria-label="Table, scrollable horizontally"
                         >
-                            <table className="q-table min-w-[900px]">
+                            <table className="q-table min-w-[760px]">
                                 <thead>
                                     <tr>
                                         <th scope="col" className="q-th">
                                             Member
                                         </th>
+                                        {/* No route column: the origin is under each
+                                            name, and every route ends at the same
+                                            destination. The zone is the same for
+                                            every row too, so it is said once here. */}
                                         <th scope="col" className="q-th">
-                                            Route
+                                            Arrives{tableZone ? ` · ${tableZone}` : ""}
                                         </th>
                                         <th scope="col" className="q-th">
-                                            Arrives
-                                        </th>
-                                        <th scope="col" className="q-th">
-                                            Departs
+                                            Departs{tableZone ? ` · ${tableZone}` : ""}
                                         </th>
                                         <th scope="col" className="q-th">
                                             Carrier
@@ -364,6 +395,7 @@ export function JourneyList({
                                         <JourneyRowView
                                             key={j.membershipId}
                                             tripId={tripId}
+                                            tableZone={tableZone}
                                             journey={j}
                                             onEdit={openEdit}
                                             onAddCost={openEdit}
@@ -402,6 +434,7 @@ export function JourneyList({
                 tripId={tripId}
                 open={dialog.open}
                 mode={dialog.mode}
+                pasteText={dialog.pasteText}
                 draft={dialog.draft}
                 members={members}
                 timezones={timezones}
@@ -456,11 +489,13 @@ function ShrinkBanner({
 
 function JourneyRowView({
     tripId,
+    tableZone,
     journey: j,
     onEdit,
     onAddCost,
 }: {
     tripId: string;
+    tableZone: string | null;
     journey: JourneyView;
     onEdit: (leg: LegView) => void;
     onAddCost: (leg: LegView) => void;
@@ -485,32 +520,18 @@ function JourneyRowView({
                             )}
                         </span>
                         <span className="block text-[13px] text-[var(--text-muted)]">
-                            {j.homeLabel}
+                            {j.homeLabel === "—" ? "—" : `from ${j.homeLabel}`}
                         </span>
                     </span>
                 </span>
             </th>
 
             <td>
-                {j.route ? (
-                    <span className="inline-flex items-center gap-2 text-[14px] font-medium tabular">
-                        {j.route.from}
-                        <span className="text-[var(--text-muted)]">
-                            <ArrowRight size={16} strokeWidth={1.75} aria-hidden="true" />
-                        </span>
-                        {j.route.to}
-                    </span>
-                ) : (
-                    <span className="text-[13px] text-[var(--text-muted)]">—</span>
-                )}
-            </td>
-
-            <td>
-                <TimeCell leg={j.arrival} />
+                <TimeCell leg={j.arrival} tableZone={tableZone} />
                 <StayLink link={j.airportToStay} />
             </td>
             <td>
-                <TimeCell leg={j.departure} />
+                <TimeCell leg={j.departure} tableZone={tableZone} />
             </td>
 
             <td>
@@ -585,7 +606,11 @@ function StayLink({ link }: { link: DirectionsLink | null | undefined }) {
     );
 }
 
-function TimeCell({ leg }: { leg: LegView | null }) {
+/**
+ * One leg's time. The zone is in the column header; it is repeated here only
+ * when this leg's differs from it (a trip that crosses a DST change).
+ */
+function TimeCell({ leg, tableZone }: { leg: LegView | null; tableZone: string | null }) {
     if (!leg) {
         return <span className="text-[13px] text-[var(--text-muted)]">Not entered</span>;
     }
@@ -593,9 +618,11 @@ function TimeCell({ leg }: { leg: LegView | null }) {
     return (
         <>
             <span className="block text-[14px] tabular">{leg.when}</span>
-            <span className="block text-[13px] text-[var(--text-muted)] tabular">
-                {leg.zoneAbbrev}
-            </span>
+            {leg.zoneAbbrev !== tableZone && (
+                <span className="block text-[13px] text-[var(--text-muted)] tabular">
+                    {leg.zoneAbbrev}
+                </span>
+            )}
         </>
     );
 }

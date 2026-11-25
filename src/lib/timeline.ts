@@ -136,6 +136,19 @@ export interface TimelineModel {
     gatingText: string | null;
     /** Members left out of the window math because a leg is missing. */
     excluded: { membershipId: string; displayName: string }[];
+    /**
+     * The axis, epoch ms: midnight of the first day to midnight after the
+     * last, in the destination zone. Lets a caller place other instants
+     * (activities, now) on the same scale as the bars.
+     */
+    axisStartMs: number;
+    axisEndMs: number;
+}
+
+/** Where an instant falls on a timeline's axis, 0-100, or null when off it. */
+export function axisPct(model: Pick<TimelineModel, "axisStartMs" | "axisEndMs">, ms: number) {
+    if (ms < model.axisStartMs || ms > model.axisEndMs) return null;
+    return ((ms - model.axisStartMs) / (model.axisEndMs - model.axisStartMs)) * 100;
 }
 
 /**
@@ -231,6 +244,8 @@ export function buildTimeline(
         overlap,
         gatingText: buildGatingText(overlap, byId, timezone),
         excluded,
+        axisStartMs: axisStart,
+        axisEndMs: axisEndExclusive,
     };
 }
 

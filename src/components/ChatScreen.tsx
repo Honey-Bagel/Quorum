@@ -33,6 +33,7 @@
  */
 
 import { useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
+import { clearIntent, onIntent, peekIntent } from "@/lib/intent";
 import Link from "next/link";
 import { useChatRealtime } from "@/components/useChatRealtime";
 import {
@@ -327,7 +328,7 @@ function ChatThread({
                 )}
             </div>
 
-            <ChatComposer members={members} onSend={send} />
+            <ChatComposer tripId={tripId} members={members} onSend={send} />
         </section>
     );
 }
@@ -535,15 +536,26 @@ function SystemCard({ tripId, message: m }: { tripId: string; message: ChatMessa
  * already appeared optimistically; a failed send puts the text back.
  */
 function ChatComposer({
+    tripId,
     members,
     onSend,
 }: {
+    tripId: string;
     members: ChatMemberView[];
     onSend: (body: string) => Promise<string | null>;
 }) {
     const inputRef = useRef<HTMLInputElement>(null);
     const listId = useId();
-    const [text, setText] = useState("");
+    // Text pasted into the command palette arrives here as a draft. It is
+    // never sent on the reader's behalf: they read it and press Send.
+    const [text, setText] = useState(() => peekIntent(tripId, "chat")?.text ?? "");
+    useEffect(() => {
+        clearIntent(tripId, "chat");
+        return onIntent(tripId, "chat", (intent) => {
+            setText(intent.text ?? "");
+            requestAnimationFrame(() => inputRef.current?.focus());
+        });
+    }, [tripId]);
     const [caret, setCaret] = useState(0);
     const [active, setActive] = useState(0);
     // The "@" position the viewer pressed Escape on, so the list stays shut

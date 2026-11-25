@@ -29,7 +29,6 @@ import { minorToInput } from "@/lib/money";
 import { conversionNote } from "@/lib/currency-entry";
 import { timezoneOptions } from "@/lib/timezones";
 import { JourneyList, type JourneyView, type LegView } from "@/components/JourneyList";
-import { PresenceTimeline } from "@/components/PresenceTimeline";
 import { DropOnePanel } from "@/components/DropOnePanel";
 import { PickupSuggestions } from "@/components/PickupSuggestions";
 import { db } from "@/db";
@@ -114,16 +113,6 @@ export default async function JourneysPage({
         airportFor: (location) => lookupOrigin(location),
     });
 
-    // The zone abbreviation is read at an instant inside the trip, not at
-    // "now": a trip in October is PDT even when the page is opened in January,
-    // and the label has to say the same thing the timeline's times do.
-    const zoneLabel = zoneAbbrev(
-        timeline?.overlap.window?.start ??
-            journeys.find((j) => j.arrival)?.arrival?.datetimeUtc ??
-            new Date(0),
-        zone,
-    );
-
     const views = journeys
         .filter((j) => j.arrival || j.departure)
         .map((j) => {
@@ -160,22 +149,19 @@ export default async function JourneysPage({
                 currency={trip.currency}
             />
 
-            {timeline && (
-                <div className="grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,1fr)] items-start">
-                    <PresenceTimeline
-                        model={timeline}
-                        timezoneLabel={`${trip.destination} · ${zoneLabel}`}
-                    />
-
-                    <div className="grid gap-6 content-start">
-                        {timeline.overlap.window && (
-                            <DropOnePanel
-                                rows={dropOne}
-                                actualHours={timeline.overlap.window.hours}
-                            />
-                        )}
-                        <PickupSuggestions plans={pickups} />
-                    </div>
+            {/* The timeline itself lives on the overview, full width. Here sit
+                the two things computed from it that only matter while editing
+                journeys: who sets each end of the window, and who could share
+                a ride from the airport. */}
+            {timeline && (timeline.overlap.window || pickups.length > 0) && (
+                <div className="grid gap-6 lg:grid-cols-2 items-start">
+                    {timeline.overlap.window && (
+                        <DropOnePanel
+                            rows={dropOne}
+                            actualHours={timeline.overlap.window.hours}
+                        />
+                    )}
+                    <PickupSuggestions plans={pickups} />
                 </div>
             )}
         </div>

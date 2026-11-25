@@ -115,12 +115,12 @@ export async function sendEmail(message: EmailMessage): Promise<SendResult> {
 /* --- Template ------------------------------------------------------------- */
 
 // DESIGN.md tokens, inlined: email clients do not read our stylesheet.
-const INK = "#26241f";
-const MUTED = "#6e6a60";
-const GROUND = "#faf9f6";
+const INK = "#1f1d24";
+const MUTED = "#6b6873";
+const GROUND = "#faf9f7";
 const SURFACE = "#ffffff";
-const BORDER = "#e6e2d9";
-const PRIMARY = "#3f6034";
+const BORDER = "#e7e5e0";
+const PRIMARY = "#5b3fd4";
 
 export function escapeHtml(value: string): string {
     return value

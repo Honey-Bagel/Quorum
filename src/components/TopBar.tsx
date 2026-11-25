@@ -1,15 +1,16 @@
 /**
  * Trip top bar.
  *
- * Ported from `renderTopBar` in mockups/assets/quorum.js. The search field and
- * notification bell from the comps arrive with the features they drive; the
- * breadcrumb and account control are real now.
+ * Ported from `renderTopBar` in mockups/assets/quorum.js. The comps' search
+ * field is now the command palette's trigger: find a page, start an action,
+ * or paste a confirmation.
  */
 
 import Link from "next/link";
 import { ChevronsUpDown, Settings, UserPlus } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { SignOutButton } from "./SignOutButton";
+import { CommandPaletteTrigger } from "./CommandPalette";
 import type { TripMember } from "@/lib/trips";
 
 export function TopBar({
@@ -50,14 +51,20 @@ export function TopBar({
                             <span className="q-sr-only">, switch trip</span>
                         </Link>
                     </li>
-                    <li aria-hidden="true" className="text-[var(--border-strong)]">
+                    {/* Phones show the section tabs right below, so the page
+                        name would only say it twice in half the space. */}
+                    <li aria-hidden="true" className="text-[var(--border-strong)] max-[900px]:hidden">
                         /
                     </li>
-                    <li className="font-semibold truncate" aria-current="page">
+                    <li className="font-semibold truncate max-[900px]:hidden" aria-current="page">
                         {pageLabel}
                     </li>
                 </ol>
             </nav>
+
+            <div className="max-[900px]:hidden w-[280px] shrink">
+                <CommandPaletteTrigger />
+            </div>
 
             {/* The sidebar's "Invite people" has no phone home otherwise. */}
             <Link
@@ -69,8 +76,8 @@ export function TopBar({
                 <span className="q-sr-only">Invite people</span>
             </Link>
 
-            {/* Settings is a header link, not an eighth nav tab: seven tabs is
-                already the comp's full width on a phone. */}
+            {/* Settings is a header link, not a nav section: it is something
+                you visit once, not a place the trip lives. */}
             <Link
                 href={`/trips/${tripId}/settings`}
                 className="q-btn q-btn-quiet !p-2"

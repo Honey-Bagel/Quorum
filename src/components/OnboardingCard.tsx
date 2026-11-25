@@ -69,6 +69,41 @@ export function OnboardingCard({
     if (dismissed || !next) return null;
 
     const rest = checklist.steps.filter((s) => s.id !== next.id);
+    const remaining = checklist.total - checklist.doneCount;
+
+    // Nearly done: a full card listing six finished steps was taking the top
+    // of the overview to say one thing. One line says it.
+    if (remaining <= 2) {
+        return (
+            <section className="q-setup-strip mb-6" aria-labelledby="onboarding-heading">
+                <h2 id="onboarding-heading" className="font-semibold shrink-0">
+                    Setup{" "}
+                    <span className="font-normal text-[var(--text-muted)] tabular max-sm:hidden">
+                        {checklist.doneCount} of {checklist.total} done
+                    </span>
+                </h2>
+                <span className="text-[var(--text-muted)] shrink-0 max-sm:hidden">
+                    {remaining === 1 ? "Last step:" : "Next:"}
+                </span>
+                <Link href={next.href} className="font-semibold text-[var(--primary)] inline-flex items-center gap-1.5 min-w-0 hover:underline underline-offset-4">
+                    <span className="truncate">{next.label}</span>
+                    <ArrowRight size={15} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                </Link>
+                {next.scope === "organizer" && (
+                    <span className="q-caption shrink-0 max-sm:hidden">Organizer</span>
+                )}
+                <button
+                    type="button"
+                    className="q-btn q-btn-quiet !p-1.5 ml-auto"
+                    onClick={() => writeDismissed(key)}
+                    title="Hide setup"
+                >
+                    <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                    <span className="q-sr-only">Hide setup</span>
+                </button>
+            </section>
+        );
+    }
 
     return (
         <section className="q-card p-5 mb-6" aria-labelledby="onboarding-heading">

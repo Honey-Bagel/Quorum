@@ -26,7 +26,7 @@ const R = 8.3;
  * app's lighter green on dark ones. `id` keeps clip-path ids unique when more
  * than one mark is inlined on a page.
  */
-export function markSvg({ ink = "#3f6034", size = 32, id = "q" } = {}) {
+export function markSvg({ ink = "#5b3fd4", size = 32, id = "q" } = {}) {
     const [a, b, c] = RINGS;
     return [
         `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 32 32">`,
@@ -58,7 +58,7 @@ export function BrandMark({ size = 32, className }: { size?: number; className?:
             height={size}
             viewBox="0 0 32 32"
             className={className}
-            style={{ color: "var(--brand-ink, #3f6034)" }}
+            style={{ color: "var(--brand-ink, #5b3fd4)" }}
             aria-hidden="true"
             focusable="false"
         >

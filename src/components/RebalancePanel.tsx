@@ -92,7 +92,7 @@ export function RebalancePanel({
                 <div className="p-5 sm:p-6 grid gap-8 lg:grid-cols-[1fr_auto_minmax(320px,0.8fr)]">
                     {/* --- The dial --- */}
                     <div>
-                        <label htmlFor={sliderId} className="q-stat-label block mb-4">
+                        <label htmlFor={sliderId} className="text-[13px] font-semibold block mb-4">
                             Adjustment
                         </label>
 
@@ -110,12 +110,24 @@ export function RebalancePanel({
                             onChange={(e) => onStopChange(Number(e.target.value))}
                         />
 
-                        <div className="flex justify-between mt-3 text-[13px] gap-3">
-                            <span className="text-[var(--text-muted)]">Split evenly</span>
-                            <span className="font-semibold text-center">{stop.label}</span>
-                            <span className="text-[var(--text-muted)] text-right">
-                                Equal burden
-                            </span>
+                        {/* Each stop's name sits under its own position and is
+                            itself a button, so the current one is marked in
+                            place instead of being repeated in the middle. */}
+                        <div className="grid grid-cols-3 mt-3 text-[13px] gap-2" aria-hidden="true">
+                            {REBALANCE_STOPS.map((s, i) => (
+                                <button
+                                    key={s.label}
+                                    type="button"
+                                    tabIndex={-1}
+                                    onClick={() => onStopChange(i)}
+                                    className={`q-rebalance-stop ${
+                                        i === 0 ? "text-left" : i === REBALANCE_STOPS.length - 1 ? "text-right" : "text-center"
+                                    }`}
+                                    data-active={i === stopIndex || undefined}
+                                >
+                                    {s.label}
+                                </button>
+                            ))}
                         </div>
 
                         <p className="q-caption mt-5" id={noteId}>
@@ -127,31 +139,46 @@ export function RebalancePanel({
 
                     {/* --- Live preview --- */}
                     <div className="lg:pl-2 border-t lg:border-t-0 border-[var(--border)] pt-6 lg:pt-0">
-                        <p className="q-stat-label mb-4">Preview</p>
+                        <p className="text-[13px] font-semibold mb-4">Preview</p>
 
-                        <div className="flex items-center gap-4 flex-wrap">
-                            <span className="text-[14px] text-[var(--text-muted)] w-[52px]">
-                                Spread
-                            </span>
-                            <span className="q-stat-figure tabular">
-                                {money(currentSpreadCents, { currency })}
-                            </span>
-                            <span className="text-[var(--text-muted)]" aria-hidden="true">
-                                <ArrowRight size={20} strokeWidth={1.75} />
-                            </span>
-                            <span className="q-stat-figure text-[var(--primary)] tabular">
-                                {money(previewSpread, { currency })}
-                            </span>
-                            <span className="q-sr-only">
-                                Spread goes from {money(currentSpreadCents, { currency })} to{" "}
-                                {money(previewSpread, { currency })}.
-                            </span>
-                        </div>
+                        {previewSpread === currentSpreadCents ? (
+                            // Nothing moves at this setting: one figure, said once.
+                            <div className="flex items-baseline gap-4 flex-wrap">
+                                <span className="text-[14px] text-[var(--text-muted)] w-[52px]">
+                                    Spread
+                                </span>
+                                <span className="q-stat-figure tabular">
+                                    {money(currentSpreadCents, { currency })}
+                                </span>
+                                <span className="q-caption">unchanged</span>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-4 flex-wrap">
+                                <span className="text-[14px] text-[var(--text-muted)] w-[52px]">
+                                    Spread
+                                </span>
+                                <span className="q-stat-figure tabular text-[var(--text-muted)] line-through decoration-1">
+                                    {money(currentSpreadCents, { currency })}
+                                </span>
+                                <span className="text-[var(--text-muted)]" aria-hidden="true">
+                                    <ArrowRight size={20} strokeWidth={1.75} />
+                                </span>
+                                <span className="q-stat-figure text-[var(--primary)] tabular">
+                                    {money(previewSpread, { currency })}
+                                </span>
+                                <span className="q-sr-only">
+                                    Spread goes from {money(currentSpreadCents, { currency })} to{" "}
+                                    {money(previewSpread, { currency })}.
+                                </span>
+                            </div>
+                        )}
 
                         <p className="q-caption mt-3 tabular" role="status" aria-live="polite">
                             {deltas.length > 0
                                 ? deltas.join(" · ")
-                                : "No shift — shared costs stay split evenly."}
+                                : stopIndex === 0
+                                  ? "Shared costs stay as they are split now."
+                                  : "No one's share moves by a whole unit at this setting."}
                         </p>
 
                         {state.error && (

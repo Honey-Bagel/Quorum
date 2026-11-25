@@ -76,7 +76,12 @@ export function SettleUpButton({
             onClick={onToggle}
         >
             Settle up
-            {count > 0 && <span className="tabular">&nbsp;({count})</span>}
+            {count > 0 && (
+                <span className="q-btn-count tabular">
+                    {count}
+                    <span className="q-sr-only"> payments</span>
+                </span>
+            )}
         </button>
     );
 }

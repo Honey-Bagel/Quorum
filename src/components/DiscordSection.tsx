@@ -22,7 +22,10 @@ export function DiscordSection({
     tripId,
     masked,
     invalid,
+    cardUrl = null,
 }: {
+    /** The trip's live status card, previewed here; null without a server secret. */
+    cardUrl?: string | null;
     tripId: string;
     /** Masked webhook, or null when none is connected. */
     masked: string | null;
@@ -48,6 +51,23 @@ export function DiscordSection({
                 shrinking, deadlines, new members, confirmed activities, expenses,
                 payments and dates. Pledges are never named.
             </p>
+
+            {cardUrl && (
+                <figure className="mt-4">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a generated route image, not a static asset */}
+                    <img
+                        src={cardUrl}
+                        alt="The trip status card: trip name, dates, and how many people have booked, pledged or not decided yet."
+                        width={600}
+                        height={315}
+                        className="w-full max-w-[420px] h-auto rounded-lg border border-[var(--border)]"
+                    />
+                    <figcaption className="q-caption mt-2">
+                        Every post carries this card, redrawn with the trip as it stands. It shows
+                        counts only, never names.
+                    </figcaption>
+                </figure>
+            )}
 
             {masked && (
                 <p className="mt-4 flex items-start gap-2 text-[14px]" role="status">

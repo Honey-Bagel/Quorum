@@ -38,6 +38,7 @@ import {
     postDiscordEmbed,
     storedWebhook,
 } from "@/lib/discord";
+import { statusCardUrl } from "@/lib/status-card";
 import {
     renderEvent,
     selectRecipients,
@@ -124,6 +125,9 @@ async function deliver(tripId: string, event: NotifyEvent): Promise<void> {
                     title: notice.title,
                     description: notice.paragraphs.join("\n"),
                     url,
+                    // The live status card: who has booked, as of this post.
+                    // Versioned per post so Discord never shows a stale copy.
+                    imageUrl: statusCardUrl(tripId, Date.now()),
                 }),
             ).then(async (result) => {
                 // Discord says the webhook is gone: stop posting and let

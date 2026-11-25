@@ -39,8 +39,8 @@ export default async function OpenGraphImage() {
                     width: "100%",
                     height: "100%",
                     display: "flex",
-                    background: "#faf9f6",
-                    color: "#26241f",
+                    background: "#faf9f7",
+                    color: "#1f1d24",
                     fontFamily: "Inter",
                     padding: "64px 64px",
                     gap: 56,
@@ -63,7 +63,7 @@ export default async function OpenGraphImage() {
                     >
                         Everyone arrives from somewhere different.
                     </div>
-                    <div style={{ marginTop: 26, fontSize: 24, lineHeight: 1.45, color: "#6e6a60" }}>
+                    <div style={{ marginTop: 26, fontSize: 24, lineHeight: 1.45, color: "#6b6873" }}>
                         Trip planning that knows what it actually cost each person to be there.
                     </div>
                 </div>
@@ -74,14 +74,14 @@ export default async function OpenGraphImage() {
                         display: "flex",
                         flexDirection: "column",
                         background: "#ffffff",
-                        border: "1px solid #e6e2d9",
+                        border: "1px solid #e7e5e0",
                         borderRadius: 16,
                         padding: "28px 30px",
                         boxShadow: "0 2px 6px rgba(38,36,31,0.06)",
                     }}
                 >
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, color: "#6e6a60" }}>
-                        <span style={{ fontWeight: 600, color: "#26241f" }}>What the trip cost each person</span>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 17, color: "#6b6873" }}>
+                        <span style={{ fontWeight: 600, color: "#1f1d24" }}>What the trip cost each person</span>
                         <span>Example trip</span>
                     </div>
 
@@ -109,9 +109,9 @@ export default async function OpenGraphImage() {
                                     </div>
                                     <span style={{ width: 62, flexShrink: 0, fontSize: 18, fontWeight: 600 }}>{r.person.firstName}</span>
                                     <div style={{ display: "flex", width: 250, flexShrink: 0, height: 18 }}>
-                                        <div style={{ width: seg(r.travelCents), background: "#2f4a27", borderRadius: "4px 0 0 4px" }} />
-                                        <div style={{ width: seg(r.lodgingCents), background: "#6f8a52" }} />
-                                        <div style={{ width: seg(r.sharedCents), background: "#c9dcc0", borderRadius: "0 4px 4px 0" }} />
+                                        <div style={{ width: seg(r.travelCents), background: "#3b2a91", borderRadius: "4px 0 0 4px" }} />
+                                        <div style={{ width: seg(r.lodgingCents), background: "#7e68e6" }} />
+                                        <div style={{ width: seg(r.sharedCents), background: "#cfc5fa", borderRadius: "0 4px 4px 0" }} />
                                     </div>
                                     <span style={{ marginLeft: "auto", fontSize: 18, fontWeight: 600 }}>
                                         {money(r.totalCents)}
@@ -128,12 +128,12 @@ export default async function OpenGraphImage() {
                             gap: 18,
                             marginTop: "auto",
                             paddingTop: 20,
-                            borderTop: "1px solid #e6e2d9",
+                            borderTop: "1px solid #e7e5e0",
                         }}
                     >
                         <span
                             style={{
-                                background: "#3f6034",
+                                background: "#5b3fd4",
                                 color: "#ffffff",
                                 borderRadius: 8,
                                 padding: "7px 12px",
@@ -146,8 +146,8 @@ export default async function OpenGraphImage() {
                             {`Everyone here · ${m.windowLabel}`}
                         </span>
                         {/* Satori needs display: flex on anything with more than one child. */}
-                        <div style={{ display: "flex", flexDirection: "column", fontSize: 16, color: "#6e6a60", lineHeight: 1.25 }}>
-                            <span style={{ fontWeight: 700, fontSize: 20, color: "#26241f" }}>{money(m.cost.spreadCents)}</span>
+                        <div style={{ display: "flex", flexDirection: "column", fontSize: 16, color: "#6b6873", lineHeight: 1.25 }}>
+                            <span style={{ fontWeight: 700, fontSize: 20, color: "#1f1d24" }}>{money(m.cost.spreadCents)}</span>
                             <span>between the most and least</span>
                         </div>
                     </div>

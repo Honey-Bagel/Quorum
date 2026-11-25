@@ -21,6 +21,7 @@
  */
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
+import { clearIntent, onIntent, peekIntent } from "@/lib/intent";
 import { useActionSuccess } from "@/components/useActionSuccess";
 import Link from "next/link";
 import {
@@ -144,7 +145,16 @@ export function ExpenseList({
         open: boolean;
         expense: ExpenseView | null;
         key: number;
-    }>({ open: false, expense: null, key: 0 });
+    }>(() => ({ open: Boolean(peekIntent(tripId, "expenses")), expense: null, key: 0 }));
+
+    // "Log an expense" from the command palette: consumed on mount, and
+    // caught live when the palette fires while this screen is open.
+    useEffect(() => {
+        clearIntent(tripId, "expenses");
+        return onIntent(tripId, "expenses", () =>
+            setDialog((d) => ({ open: true, expense: null, key: d.key + 1 })),
+        );
+    }, [tripId]);
 
     const visible = useMemo(
         () =>

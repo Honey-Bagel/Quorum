@@ -48,7 +48,13 @@ export function TripStats({
     windowRange,
     memberCount,
     currency = "USD",
+    cards = ["window", "quorum", "spread", "deadline"],
 }: {
+    /**
+     * Which cards to show, in order. The stage-aware overview shows the ones
+     * that matter for where the trip is, not all four at every stage.
+     */
+    cards?: ("window" | "quorum" | "spread" | "deadline")[];
     tripId: string;
     timeline: TimelineModel | null;
     /** Already redacted server-side by `publicQuorumView` (design doc § 4). */
@@ -65,22 +71,33 @@ export function TripStats({
     return (
         <section
             aria-label="Trip status"
-            className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4"
+            className={`grid gap-4 grid-cols-1 sm:grid-cols-2 ${
+                cards.length >= 4 ? "xl:grid-cols-4" : cards.length === 3 ? "lg:grid-cols-3" : ""
+            }`}
         >
-            <EveryoneHereCard
-                tripId={tripId}
-                timeline={timeline}
-                windowRange={windowRange}
-                memberCount={memberCount}
-            />
-            <QuorumCard
-                tripId={tripId}
-                quorum={quorum}
-                rosterSize={memberCount}
-                shortfallIsAttributable={shortfallIsAttributable}
-            />
-            <CostSpreadCard tripId={tripId} cost={cost} currency={currency} />
-            <DeadlineCard tripId={tripId} deadline={deadline} />
+            {cards.map((card) =>
+                card === "window" ? (
+                    <EveryoneHereCard
+                        key={card}
+                        tripId={tripId}
+                        timeline={timeline}
+                        windowRange={windowRange}
+                        memberCount={memberCount}
+                    />
+                ) : card === "quorum" ? (
+                    <QuorumCard
+                        key={card}
+                        tripId={tripId}
+                        quorum={quorum}
+                        rosterSize={memberCount}
+                        shortfallIsAttributable={shortfallIsAttributable}
+                    />
+                ) : card === "spread" ? (
+                    <CostSpreadCard key={card} tripId={tripId} cost={cost} currency={currency} />
+                ) : (
+                    <DeadlineCard key={card} tripId={tripId} deadline={deadline} />
+                ),
+            )}
         </section>
     );
 }

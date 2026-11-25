@@ -6,7 +6,7 @@
  */
 
 import Link from "next/link";
-import { UserPlus } from "lucide-react";
+import { Check, CircleDashed, Minus, UserPlus } from "lucide-react";
 import { Avatar } from "./Avatar";
 import { Wordmark } from "./BrandMark";
 import { SidebarNav, type NavCounts } from "./TripNav";
@@ -39,13 +39,29 @@ export function Sidebar({
             <SidebarNav tripId={tripId} counts={counts} />
 
             <div className="q-sidebar-foot">
-                <div className="flex flex-wrap gap-1.5" role="list" aria-label="Trip members">
+                {/* Who is in, and where each person stands. This replaced the
+                    overview's separate roster card: the list is on every
+                    screen, so it does not need a section of its own.
+                    Commitment *state* is public (the group plans around who
+                    has booked); a pledge's threshold never appears here. */}
+                <h2 className="q-sidebar-heading">
+                    People <span className="tabular font-normal">{members.length}</span>
+                </h2>
+                <ul className="q-member-list">
                     {members.map((m) => (
-                        <span role="listitem" key={m.membershipId}>
-                            <Avatar name={m.displayName} colorIndex={m.colorIndex} size="md" />
-                        </span>
+                        <li key={m.membershipId} className="q-member-row">
+                            <Avatar name={m.displayName} colorIndex={m.colorIndex} size="sm" decorative />
+                            <span className="min-w-0 flex-1 truncate">
+                                {m.displayName.trim().split(/\s+/)[0]}
+                                {m.userId === viewer.userId && (
+                                    <span className="text-[var(--text-muted)]"> (you)</span>
+                                )}
+                                <span className="q-sr-only">, {stateLabel(m.commitmentState) ?? "undecided"}</span>
+                            </span>
+                            <StateChip state={m.commitmentState} />
+                        </li>
                     ))}
-                </div>
+                </ul>
 
                 <Link href={`/trips/${tripId}/invite`} className="q-invite">
                     <UserPlus size={20} strokeWidth={1.75} aria-hidden="true" />
@@ -73,5 +89,28 @@ export function Sidebar({
                 </Link>
             </div>
         </aside>
+    );
+}
+
+function stateLabel(state: TripMember["commitmentState"]) {
+    if (state === "committed") return "Booked";
+    if (state === "pledged") return "Pledged";
+    if (state === "out") return "Out";
+    return null;
+}
+
+/**
+ * The state as an icon plus a word (invariant 6). `interested` is the default
+ * on join and shows nothing: labelling everyone "interested" says nothing.
+ */
+function StateChip({ state }: { state: TripMember["commitmentState"] }) {
+    const label = stateLabel(state);
+    if (!label) return null;
+    const Icon = state === "committed" ? Check : state === "pledged" ? CircleDashed : Minus;
+    return (
+        <span className="q-state-chip" data-state={state} aria-hidden="true">
+            <Icon size={12} strokeWidth={2.25} />
+            {label}
+        </span>
     );
 }

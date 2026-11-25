@@ -1,3 +1,48 @@
+## App redesign (2026-11-21)
+
+The user felt the app read as "just another planning app" and was clunky in
+places. Built on `main` (uncommitted at time of writing):
+
+- **Colour.** Accent is now violet `#5b3fd4` (forest green retired). Ten
+  saturated member colours (`--member-1..10`, white initials, lifted versions
+  with dark initials in dark mode) now colour avatars, timeline bars and cost
+  rows. `Avatar.tsx` `MEMBER_HEX`, `discord.ts` `BRAND_COLOR`, email, manifest
+  and the OG images were updated to match. The user chose the "refreshed
+  current look" over bolder directions; bar is Linear / Notion / Arc.
+- **Nav.** `src/components/nav.ts` groups the seven pages into Trip / Money /
+  Chat. The sidebar is a tree (the current group opens), the phone tab bar is
+  Trip / Money / Chat / Find or add, and `SectionTabs` shows a group's pages on
+  phones. Routes are unchanged.
+- **Stage-aware overview.** `src/lib/stage.ts` (pure, tested) derives
+  forming / booking / on-the-ground / wrap-up from dates, quorum, journeys and
+  the clock (`src/lib/clock.ts`). The overview leads with a stage card and a
+  You card (`StageOverview.tsx`), then the full-width timeline with activity
+  markers and, while the trip is on, a now line. The roster card moved to the
+  sidebar's People list (commitment state as icon + word).
+- **Command palette.** `CommandPalette.tsx`: Ctrl/Cmd-K, the top-bar trigger,
+  or paste anywhere with no field focused. A pasted confirmation goes to the
+  journeys paste dialog pre-filled; other text goes to chat as a draft. Text
+  travels in client memory via `src/lib/intent.ts`, never the URL.
+- **Discord status card.** `/api/status-card/<tripId>.<hmac>` (no session;
+  token in `src/lib/status-card.ts`, keyed by `STATUS_CARD_SECRET`, falling
+  back to `CRON_SECRET` then the service-role key). Attached to every webhook
+  post and previewed in settings. Public set only: name, destination, dates,
+  commitment counts. Deliberately not keyed by invite code (that would let
+  anyone in a large Discord server join).
+- **Clunk fixes.** One-line setup strip when 1-2 steps remain; rebalance stop
+  labels are clickable and the preview says "unchanged" instead of showing the
+  same figure twice; journeys table lost the redundant Route column and per-row
+  zone; the journeys page no longer repeats the timeline.
+- **Not a bug after all.** The balance chart's "short bars" seen in full-page
+  screenshots are the grow animation captured mid-way; live measurement shows
+  correct widths.
+- **Verified 2026-11-21:** 611 tests pass, `tsc` clean, lint has only the 8
+  pre-existing warnings. Browser pass (wrap-up stage only, since the demo trip
+  is in the past): overview desktop / phone / dark, journeys, balance, palette
+  search and paste, paste landing in the journeys dialog, status card image
+  (200 with a valid token, 404 forged). Not run: `npm run build`; forming,
+  booking and on-the-ground stages in a browser (covered by unit tests).
+
 ## Production overhaul (2026-11-18)
 
 Branch `production-overhaul` merged six workstreams on top of the finished

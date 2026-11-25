@@ -26,6 +26,7 @@ import { timezoneOptions } from "@/lib/timezones";
 import { inviteUrl } from "@/lib/invite";
 import { SettingsScreen } from "@/components/SettingsScreen";
 import { DiscordSection } from "@/components/DiscordSection";
+import { statusCardPath } from "@/lib/status-card";
 import { CalendarFeedSection } from "@/components/CalendarFeedSection";
 import { maskWebhookUrl, storedWebhook } from "@/lib/discord";
 import { calendarFeedUrls } from "@/lib/calendar-token";
@@ -73,6 +74,7 @@ export default async function TripSettingsPage({
                             tripId={trip.id}
                             masked={webhook.url ? maskWebhookUrl(webhook.url) : null}
                             invalid={webhook.invalid}
+                            cardUrl={statusCardPath(trip.id)}
                         />
                     )}
                     <CalendarFeedSection

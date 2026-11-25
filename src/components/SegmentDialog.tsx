@@ -84,7 +84,10 @@ export function SegmentDialog({
     viewerMembershipId,
     previewOnly = false,
     tripCurrency = "USD",
+    pasteText,
 }: {
+    /** Text pasted into the command palette, pre-filled in the paste pane. */
+    pasteText?: string;
     /** Inputs for the live "what does this do to the group" panel. */
     whatIf?: WhatIfData;
     viewerMembershipId?: string;
@@ -215,6 +218,7 @@ export function SegmentDialog({
                     {showPaste && (
                         <PastePane
                             tripId={tripId}
+                            initialText={pasteText}
                             onCandidate={(segment, source, uncertainFields) => {
                                 setValues((current) =>
                                     applyCandidate(current, segment, source, uncertainFields, tripCurrency),
@@ -224,7 +228,9 @@ export function SegmentDialog({
                     )}
 
                     <div className={showPaste ? "" : "lg:col-span-2"}>
-                        {showPaste && (
+                        {/* "Parsed" only once a candidate has actually filled the
+                            form; before that, nothing here came from the paste. */}
+                        {showPaste && values.parsedFromText ? (
                             <>
                                 <span className="q-tag q-tag-parsed !text-[13px] !px-3 !py-1.5">
                                     Parsed{" "}
@@ -232,7 +238,12 @@ export function SegmentDialog({
                                 </span>
                                 <p className="q-caption mt-2.5 mb-4">Check these before saving</p>
                             </>
-                        )}
+                        ) : showPaste ? (
+                            <p className="q-caption mb-4">
+                                The fields fill in once the confirmation is read. You check every one
+                                before saving.
+                            </p>
+                        ) : null}
 
                         <form
                             id="segment-form"
@@ -328,7 +339,7 @@ export function SegmentDialog({
                                     value={values.origin}
                                     error={errors.origin}
                                     warn={uncertain.has("origin")}
-                                    placeholder="YYZ"
+                                    placeholder="Airport or city"
                                     onChange={(v) => setValues((c) => ({ ...c, origin: v }))}
                                 />
                                 <TextField
@@ -337,7 +348,7 @@ export function SegmentDialog({
                                     value={values.destination}
                                     error={errors.destination}
                                     warn={uncertain.has("destination")}
-                                    placeholder="PDX"
+                                    placeholder="Airport or city"
                                     onChange={(v) => setValues((c) => ({ ...c, destination: v }))}
                                 />
                             </div>
@@ -349,7 +360,7 @@ export function SegmentDialog({
                                     value={values.carrier}
                                     error={errors.carrier}
                                     warn={uncertain.has("carrier")}
-                                    placeholder="Air Canada"
+                                    placeholder="Airline, train or bus"
                                     onChange={(v) => setValues((c) => ({ ...c, carrier: v }))}
                                 />
                                 <TextField
@@ -358,7 +369,7 @@ export function SegmentDialog({
                                     value={values.confirmationCode}
                                     error={errors.confirmationCode}
                                     warn={uncertain.has("confirmationCode")}
-                                    placeholder="7K9L2M"
+                                    placeholder="Booking code"
                                     onChange={(v) =>
                                         setValues((c) => ({ ...c, confirmationCode: v }))
                                     }
@@ -372,7 +383,7 @@ export function SegmentDialog({
                                     value={values.cost}
                                     error={errors.cost ?? errors.currency}
                                     warn={uncertain.has("costCents") || uncertain.has("currency")}
-                                    placeholder={amountPlaceholder(costCurrency, 612.4)}
+                                    placeholder={amountPlaceholder(costCurrency, 0)}
                                     inputMode="decimal"
                                     prefix={costSymbol.length === 1 ? costSymbol : undefined}
                                     hint={
@@ -449,9 +460,11 @@ export function SegmentDialog({
 
 function PastePane({
     tripId,
+    initialText = "",
     onCandidate,
 }: {
     tripId: string;
+    initialText?: string;
     onCandidate: (
         segment: ExtractedSegment,
         sourceText: string,
@@ -460,7 +473,18 @@ function PastePane({
 }) {
     const parse = parseConfirmation.bind(null, tripId);
     const [state, formAction, pending] = useActionState(parse, EMPTY_PARSE);
-    const [text, setText] = useState("");
+    const [text, setText] = useState(initialText);
+    const formRef = useRef<HTMLFormElement>(null);
+
+    // Text handed over from the command palette is read straight away: the
+    // reader already chose "read it as a travel confirmation" there. The
+    // result is still only a candidate they confirm field by field
+    // (invariant 4); nothing is saved by this.
+    useEffect(() => {
+        if (initialText.trim().length >= 20) formRef.current?.requestSubmit();
+        // Once, on mount, for the text this pane opened with.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const segments = state.result?.segments ?? [];
 
@@ -482,7 +506,7 @@ function PastePane({
 
     return (
         <div className="flex flex-col min-h-0">
-            <form action={formAction} className="flex flex-col min-h-0">
+            <form ref={formRef} action={formAction} className="flex flex-col min-h-0">
                 <label className="q-sr-only" htmlFor="paste-source">
                     Pasted confirmation text
                 </label>

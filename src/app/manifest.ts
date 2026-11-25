@@ -16,8 +16,8 @@ export default function manifest(): MetadataRoute.Manifest {
         start_url: "/trips",
         scope: "/",
         display: "standalone",
-        background_color: "#faf9f6",
-        theme_color: "#3f6034",
+        background_color: "#faf9f7",
+        theme_color: "#5b3fd4",
         icons: [
             { src: "/icon", sizes: "32x32", type: "image/png" },
             { src: "/apple-icon", sizes: "180x180", type: "image/png" },

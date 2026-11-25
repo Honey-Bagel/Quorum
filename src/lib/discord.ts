@@ -14,8 +14,8 @@
  * covered by tests. This module imports nothing server-only.
  */
 
-/** DESIGN.md `primary` (#3f6034) as the integer Discord wants. */
-export const BRAND_COLOR = 0x3f6034;
+/** DESIGN.md `primary` (#5b3fd4) as the integer Discord wants. */
+export const BRAND_COLOR = 0x5b3fd4;
 
 const ALLOWED_HOSTS = new Set([
     "discord.com",
@@ -87,6 +87,8 @@ export interface DiscordEmbed {
     color: number;
     timestamp: string;
     footer: { text: string };
+    /** The trip status card, shown under the text. */
+    image?: { url: string };
 }
 
 export function buildEmbed(args: {
@@ -94,6 +96,8 @@ export function buildEmbed(args: {
     description: string;
     /** Absolute link to the page the embed is about. */
     url?: string | null;
+    /** Absolute URL of the status card image, when one can be issued. */
+    imageUrl?: string | null;
     at?: Date;
 }): DiscordEmbed {
     return {
@@ -101,6 +105,7 @@ export function buildEmbed(args: {
         title: args.title.slice(0, 256),
         description: args.description.slice(0, 4000),
         ...(args.url ? { url: args.url } : {}),
+        ...(args.imageUrl ? { image: { url: args.imageUrl } } : {}),
         color: BRAND_COLOR,
         timestamp: (args.at ?? new Date()).toISOString(),
         footer: { text: "Quorum" },

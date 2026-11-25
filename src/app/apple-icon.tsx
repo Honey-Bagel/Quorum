@@ -16,7 +16,7 @@ export default function AppleIcon() {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    background: "#faf9f6",
+                    background: "#faf9f7",
                 }}
             >
                 {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders <img>, not next/image */}

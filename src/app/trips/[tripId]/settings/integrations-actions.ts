@@ -26,6 +26,7 @@ import {
 import { generateCalendarToken } from "@/lib/calendar-token";
 import { MINUTE, rateLimit, rateLimitMessage } from "@/lib/rate-limit";
 import { tripLink } from "@/lib/email";
+import { statusCardUrl } from "@/lib/status-card";
 
 export interface IntegrationFormState {
     error?: string;
@@ -79,8 +80,10 @@ export async function sendDiscordTest(
         hook.url,
         buildEmbed({
             title: `${trip.name}: test message`,
-            description: "This channel is connected to the trip. Updates will be posted here.",
+            description:
+                "This channel is connected to the trip. Updates will be posted here, each with the trip's current status card.",
             url: tripLink(tripId),
+            imageUrl: statusCardUrl(tripId, Date.now()),
         }),
     );
 

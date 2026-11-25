@@ -196,9 +196,15 @@ describe("discord webhooks", () => {
     it("builds a branded embed", () => {
         const e = buildEmbed({ title: "T", description: "D", url: "https://x/y", at: new Date(0) });
         expect(e.color).toBe(BRAND_COLOR);
-        expect(BRAND_COLOR).toBe(4153396);
+        expect(BRAND_COLOR).toBe(0x5b3fd4);
         expect(e.timestamp).toBe("1970-01-01T00:00:00.000Z");
         expect(e.url).toBe("https://x/y");
+        expect(e.image).toBeUndefined();
+    });
+
+    it("attaches the status card when one is given", () => {
+        const e = buildEmbed({ title: "T", description: "D", imageUrl: "https://x/card.png" });
+        expect(e.image).toEqual({ url: "https://x/card.png" });
     });
 });
 

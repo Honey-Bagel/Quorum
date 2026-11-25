@@ -24,38 +24,38 @@ export function BalanceStats({ model }: { model: BalanceModel }) {
     const { settle } = model;
 
     return (
-        <section
-            aria-label="Trip cost summary"
-            className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6"
-        >
-            <div className="q-card p-5">
-                <p className="q-stat-label">Total trip</p>
-                <p className="q-stat-figure mt-2.5 tabular">{money(model.totalCents, { currency: model.currency })}</p>
-                <p className="q-caption mt-1.5">
-                    {model.hasSharedExpenses ? "travel + lodging + shared" : "travel + lodging"}
-                </p>
-            </div>
-
-            <div className="q-card p-5">
-                <p className="q-stat-label">Spread</p>
-                <p className="q-stat-figure mt-2.5 tabular">{money(model.spreadCents, { currency: model.currency })}</p>
-                <p className="q-caption mt-1.5">
-                    {model.chart.highest && model.chart.lowest && model.spreadCents > 0
-                        ? `${model.chart.highest.firstName} carries the most, ${model.chart.lowest.firstName} the least`
-                        : "between highest and lowest"}
-                </p>
-            </div>
-
-            <div className="q-card p-5">
-                <p className="q-stat-label">Transfers needed</p>
-                <p className="q-stat-figure mt-2.5 tabular">{settle.transfers.length}</p>
-                <p className="q-caption mt-1.5 tabular">{transfersCaption(settle)}</p>
-            </div>
+        // One summary strip, not three identical stat cards: the three figures
+        // are one thought (what it cost, how uneven, what settles it), and on a
+        // phone three stacked cards pushed the chart below the fold.
+        <section aria-label="Trip cost summary" className="mb-6">
+            <dl className="q-card q-summary-strip">
+                <div>
+                    <dt>Whole trip</dt>
+                    <dd className="tabular">{money(model.totalCents, { currency: model.currency })}</dd>
+                    <p className="q-caption tabular">
+                        {model.hasSharedExpenses ? "travel + lodging + shared" : "travel + lodging"}
+                    </p>
+                </div>
+                <div>
+                    <dt>Spread</dt>
+                    <dd className="tabular">{money(model.spreadCents, { currency: model.currency })}</dd>
+                    <p className="q-caption">
+                        {model.chart.highest && model.chart.lowest && model.spreadCents > 0
+                            ? `${model.chart.highest.firstName} carries the most, ${model.chart.lowest.firstName} the least`
+                            : "between highest and lowest"}
+                    </p>
+                </div>
+                <div>
+                    <dt>Payments to settle</dt>
+                    <dd className="tabular">{settle.transfers.length}</dd>
+                    <p className="q-caption tabular">{transfersCaption(settle)}</p>
+                </div>
+            </dl>
 
             {/* Invariant 6: an incomplete figure says so in words and carries an
                 icon, so "this number is provisional" is never a colour. */}
             {model.incompleteNames.length > 0 && (
-                <p className="q-caption sm:col-span-2 lg:col-span-3 flex items-start gap-1.5">
+                <p className="q-caption mt-3 flex items-start gap-1.5">
                     <CircleAlert
                         size={15}
                         strokeWidth={1.75}

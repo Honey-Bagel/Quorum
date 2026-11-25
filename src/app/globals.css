@@ -8,37 +8,37 @@
 
 @theme {
     /* Color — DESIGN.md § Color */
-    --color-ground:        #faf9f6;
+    --color-ground:        #faf9f7;
     --color-surface:       #ffffff;
-    --color-sidebar:       #f2f0ea;
-    --color-text:          #26241f;
-    --color-text-muted:    #6e6a60;
-    --color-border:        #e6e2d9;
-    --color-border-strong: #d8d3c7;
-    --color-primary:       #3f6034;
-    --color-primary-hover: #34501f;
-    --color-primary-tint:  #e8f0e6;
+    --color-sidebar:       #f3f2ef;
+    --color-text:          #1f1d24;
+    --color-text-muted:    #6b6873;
+    --color-border:        #e7e5e0;
+    --color-border-strong: #d6d3cc;
+    --color-primary:       #5b3fd4;
+    --color-primary-hover: #4b31bd;
+    --color-primary-tint:  #efebfd;
     --color-warning:       #8a5a00;
     --color-warning-tint:  #fdf6e3;
     --color-danger:        #b3261e;
-    --color-success:       #3f6212;
+    --color-success:       #2c7a3a;
 
-    /* Burden chart tonal ramp — dark to pale */
-    --color-burden-travel:  #2f4a27;
-    --color-burden-lodging: #6f8a52;
-    --color-burden-shared:  #c9dcc0;
+    /* Burden chart tonal ramp — dark to pale, in the accent's hue */
+    --color-burden-travel:  #3b2a91;
+    --color-burden-lodging: #7e68e6;
+    --color-burden-shared:  #cfc5fa;
 
-    /* Member avatar pastels */
-    --color-member-1: #cfe3d4;
-    --color-member-2: #dcd3ee;
-    --color-member-3: #f6d3cb;
-    --color-member-4: #fae6c0;
-    --color-member-5: #cfe0f2;
-    --color-member-6: #f3d7e6;
-    --color-member-7: #c2e5e3;
-    --color-member-8: #e1e9b5;
-    --color-member-9: #e3d5c3;
-    --color-member-10: #d2d9e0;
+    /* Member colours — saturated, white initials clear 4.5:1 on each */
+    --color-member-1: #2c8443;
+    --color-member-2: #c42e7b;
+    --color-member-3: #c04a14;
+    --color-member-4: #9a6700;
+    --color-member-5: #2d6bdf;
+    --color-member-6: #0f7b6c;
+    --color-member-7: #0b76a8;
+    --color-member-8: #5f7a0e;
+    --color-member-9: #d03a3a;
+    --color-member-10: #57606e;
 
     --font-sans: var(--font-inter), "Inter var", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
@@ -47,39 +47,43 @@
 
 :root {
     /* Color — DESIGN.md § Color */
-    --ground:        #faf9f6;
+    --ground:        #faf9f7;
     --surface:       #ffffff;
-    --sidebar:       #f2f0ea;
-    --text:          #26241f;
-    --text-muted:    #6e6a60;
-    --border:        #e6e2d9;
-    --border-strong: #d8d3c7;
-    --primary:       #3f6034;
-    --primary-hover: #34501f;
-    --primary-tint:  #e8f0e6;
+    --sidebar:       #f3f2ef;
+    --text:          #1f1d24;
+    --text-muted:    #6b6873;
+    --border:        #e7e5e0;
+    --border-strong: #d6d3cc;
+    --primary:       #5b3fd4;
+    --primary-hover: #4b31bd;
+    --primary-tint:  #efebfd;
     --warning:       #8a5a00;
     --warning-tint:  #fdf6e3;
     --danger:        #b3261e;
-    --success:       #3f6212;
+    --success:       #2c7a3a;
 
-    /* Burden chart tonal ramp — dark to pale */
-    --burden-travel:  #2f4a27;
-    --burden-lodging: #6f8a52;
-    --burden-shared:  #c9dcc0;
+    /* Burden chart tonal ramp — dark to pale, in the accent's hue */
+    --burden-travel:  #3b2a91;
+    --burden-lodging: #7e68e6;
+    --burden-shared:  #cfc5fa;
 
-    /* Member avatar pastels — one per member, consistent across every screen */
-    --member-1: #cfe3d4;
-    --member-2: #dcd3ee;
-    --member-3: #f6d3cb;
-    --member-4: #fae6c0;
-    --member-5: #cfe0f2;
-    --member-6: #f3d7e6;
-    /* 7-10 serve groups past six. Dark initials (#26241f) clear 4.5:1 on each,
-       and like 1-6 they are unchanged in the dark theme. */
-    --member-7: #c2e5e3;
-    --member-8: #e1e9b5;
-    --member-9: #e3d5c3;
-    --member-10: #d2d9e0;
+    /* Member colours — one per member, the same on every screen: avatar,
+       timeline bar, cost row. Saturated so a person is recognisable by colour
+       at a glance, never *only* by colour (invariant 6: a name or initials
+       always travels with it). White initials clear 4.5:1 on each. The
+       accent's violet is deliberately absent so a member never reads as the
+       app's own action colour. */
+    --member-1: #2c8443;
+    --member-2: #c42e7b;
+    --member-3: #c04a14;
+    --member-4: #9a6700;
+    --member-5: #2d6bdf;
+    --member-6: #0f7b6c;
+    --member-7: #0b76a8;
+    --member-8: #5f7a0e;
+    --member-9: #d03a3a;
+    --member-10: #57606e;
+    --on-member: #ffffff;
 
     /* Layout */
     --sidebar-w:   240px;
@@ -87,77 +91,91 @@
     --panel-w:     380px;
     --radius:      8px;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
-    --shadow-panel: -8px 0 24px rgba(38, 36, 31, 0.06);
-    --shadow-modal: 0 24px 64px rgba(38, 36, 31, 0.18);
+    --shadow-panel: -8px 0 24px rgba(31, 29, 36, 0.06);
+    --shadow-modal: 0 24px 64px rgba(31, 29, 36, 0.18);
 
     /* Supporting tones. Named so the app-only dark theme below can redefine
        every colour in one place instead of chasing literals. */
     --on-primary:     #ffffff;
-    --primary-line:   #cbdcc5;
-    --hover:          rgba(38, 36, 31, 0.045);
-    --row-hover:      #fbfaf7;
-    --border-hover:   #c7c1b2;
-    --text-tag:       #5d5a51;
-    --track:          #f4f2ec;
-    --average-line:   #a9a598;
+    --brand-ink:      #5b3fd4;
+    --primary-line:   #d6cdf8;
+    --hover:          rgba(31, 29, 36, 0.045);
+    --row-hover:      #fbfaf9;
+    --border-hover:   #c5c1b9;
+    --text-tag:       #5a5762;
+    --track:          #f3f2ef;
+    --average-line:   #a6a3ab;
     --warning-line:   #ecd9a8;
     --warning-border: #d9a441;
     --warning-field:  #fffdf6;
     --danger-tint:    #fdf1f0;
     --danger-line:    #e9c4c1;
     --danger-field:   #fffcfc;
-    --skeleton-a:     #efece4;
-    --skeleton-b:     #f6f4ef;
+    --skeleton-a:     #efeee9;
+    --skeleton-b:     #f6f5f2;
 }
 
 /* --- App-only dark theme ---------------------------------------------------
    Follows the OS. Scoped to .q-app, the wrapper on signed-in screens, so the
    landing, sign-in and invite pages keep the light marketing world. Warm
-   charcoal rather than fintech black; the forest green lifts so it stays
+   charcoal rather than fintech black; the violet lifts so it stays
    legible as text, and buttons on it switch to dark ink (--on-primary).
-   Member pastels are unchanged: avatars keep their dark initials. */
+   Member colours lift too and take dark initials (--on-member). */
 
 @media (prefers-color-scheme: dark) {
     .q-app {
         color-scheme: dark;
 
-        --ground:        #191815;
-        --surface:       #22201c;
-        --sidebar:       #1e1d19;
-        --text:          #ece8df;
-        --text-muted:    #a9a397;
-        --border:        #34312b;
-        --border-strong: #4a463d;
-        --primary:       #8fbd7c;
-        --primary-hover: #a6cc95;
-        --primary-tint:  #26331f;
+        --ground:        #16151b;
+        --surface:       #1e1d24;
+        --sidebar:       #1a1920;
+        --text:          #ecebf0;
+        --text-muted:    #a3a0ad;
+        --border:        #2e2c36;
+        --border-strong: #433f4e;
+        --primary:       #b49cff;
+        --primary-hover: #c7b5ff;
+        --primary-tint:  #2a2440;
         --warning:       #e6b866;
         --warning-tint:  #33291a;
         --danger:        #f2948a;
-        --success:       #9fcb7e;
+        --success:       #8fd49d;
 
         /* Bright to dim on dark, so travel still reads as the heaviest cost. */
-        --burden-travel:  #cfe8c1;
-        --burden-lodging: #729a62;
-        --burden-shared:  #3b5434;
+        --burden-travel:  #d9cfff;
+        --burden-lodging: #8f7ae8;
+        --burden-shared:  #463a80;
 
-        --on-primary:     #10190c;
-        --brand-ink:      #8fbd7c;
-        --primary-line:   #3a4d32;
-        --hover:          rgba(236, 232, 223, 0.06);
-        --row-hover:      #262420;
-        --border-hover:   #5a554b;
-        --text-tag:       #c4bfb3;
-        --track:          #2b2924;
-        --average-line:   #7c776b;
+        /* Lifted member colours with dark initials (7:1 or better). */
+        --member-1: #7fd68f;
+        --member-2: #ff8cc6;
+        --member-3: #ffa06b;
+        --member-4: #f0c050;
+        --member-5: #7aa7ff;
+        --member-6: #5fd0bd;
+        --member-7: #62c3ef;
+        --member-8: #c2dd5a;
+        --member-9: #ff8a80;
+        --member-10: #aab4c3;
+        --on-member: #16151b;
+
+        --on-primary:     #17132a;
+        --brand-ink:      #b49cff;
+        --primary-line:   #40366a;
+        --hover:          rgba(236, 235, 240, 0.06);
+        --row-hover:      #222129;
+        --border-hover:   #55515f;
+        --text-tag:       #c3c0cb;
+        --track:          #28262f;
+        --average-line:   #7a7684;
         --warning-line:   #5a4a2a;
         --warning-border: #a07a33;
         --warning-field:  #2a2418;
         --danger-tint:    #36201d;
         --danger-line:    #5e3530;
         --danger-field:   #2a1d1b;
-        --skeleton-a:     #2a2824;
-        --skeleton-b:     #33302b;
+        --skeleton-a:     #25242c;
+        --skeleton-b:     #2d2c35;
         --shadow-card:    0 1px 2px rgba(0, 0, 0, 0.3);
         --shadow-panel:   -8px 0 24px rgba(0, 0, 0, 0.35);
         --shadow-modal:   0 24px 64px rgba(0, 0, 0, 0.5);
@@ -168,7 +186,7 @@
 
     /* Overscroll and the area behind the shell match the theme. */
     body:has(.q-app) {
-        background: #191815;
+        background: #16151b;
     }
 }
 
@@ -374,9 +392,273 @@
         color: var(--text-muted);
     }
 
+    /* The group you are in: its row reads as the current place, its pages
+       hang beneath it on a hairline rail. */
+    .q-nav-item[data-group-active] {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .q-nav-item[data-group-active] svg {
+        color: var(--primary);
+    }
+
+    .q-nav-sub {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        margin: 2px 0 8px 21px;
+        padding-left: 12px;
+        border-left: 1px solid var(--border-strong);
+    }
+
+    .q-nav-subitem {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        color: var(--text-muted);
+        font-size: 13.5px;
+        font-weight: 500;
+        transition: background-color 150ms ease-out, color 150ms ease-out;
+    }
+
+    .q-nav-subitem:hover {
+        background: var(--hover);
+        color: var(--text);
+    }
+
+    .q-nav-subitem[aria-current="page"] {
+        background: var(--surface);
+        color: var(--primary);
+        font-weight: 600;
+        box-shadow: var(--shadow-card), inset 0 0 0 1px var(--border);
+    }
+
     .q-sidebar-foot {
         margin-top: auto;
         padding: 20px;
+    }
+
+    .q-sidebar-heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        margin: 0 0 8px;
+        padding: 0 4px;
+    }
+
+    .q-member-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        max-height: 40vh;
+        overflow-y: auto;
+    }
+
+    .q-member-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 4px;
+        font-size: 13.5px;
+        font-weight: 500;
+    }
+
+    .q-state-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        padding: 1px 7px 1px 5px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        white-space: nowrap;
+        background: var(--track);
+        color: var(--text-tag);
+    }
+
+    .q-state-chip[data-state="committed"] {
+        background: var(--primary-tint);
+        color: var(--primary);
+    }
+
+    /* --- Section tabs (phone): pages inside the current group ------------- */
+
+    .q-section-tabs {
+        display: none;
+        gap: 4px;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--border);
+        background: var(--ground);
+        overflow-x: auto;
+        scrollbar-width: none;
+        position: sticky;
+        top: 57px;
+        z-index: 29;
+    }
+
+    .q-section-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .q-section-tab[aria-current="page"] {
+        background: var(--primary-tint);
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    /* --- Command palette ---------------------------------------------------- */
+
+    .q-palette-trigger {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 7px 8px 7px 11px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--text-muted);
+        font-size: 13.5px;
+        transition: border-color 150ms ease-out;
+    }
+
+    .q-palette-trigger:hover {
+        border-color: var(--border-strong);
+    }
+
+    .q-kbd,
+    .q-palette-foot kbd {
+        display: inline-grid;
+        place-items: center;
+        min-width: 20px;
+        padding: 1px 5px;
+        border: 1px solid var(--border);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        background: var(--ground);
+        font: 600 11px/1.4 var(--font-sans);
+        color: var(--text-muted);
+    }
+
+    .q-palette-scrim {
+        align-items: start;
+        padding-top: min(14vh, 120px);
+    }
+
+    .q-palette {
+        width: 100%;
+        max-width: 620px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow-modal);
+        overflow: hidden;
+        animation: q-modal-in 160ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .q-palette-input {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--border);
+        color: var(--text-muted);
+    }
+
+    .q-palette-input input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        font-size: 16px;
+        color: var(--text);
+    }
+
+    .q-palette-input input::placeholder {
+        color: var(--text-muted);
+    }
+
+    .q-palette-list {
+        max-height: min(420px, 55vh);
+        overflow-y: auto;
+        padding: 6px;
+    }
+
+    .q-palette-group {
+        padding: 10px 10px 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+    }
+
+    .q-palette-option {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 10px;
+        border-radius: 6px;
+        font-size: 14px;
+        cursor: pointer;
+        color: var(--text);
+    }
+
+    .q-palette-option svg {
+        color: var(--text-muted);
+        flex: none;
+    }
+
+    .q-palette-option[aria-selected="true"] {
+        background: var(--primary-tint);
+    }
+
+    .q-palette-option[aria-selected="true"] svg {
+        color: var(--primary);
+    }
+
+    .q-palette-hint {
+        color: var(--text-muted);
+        font-size: 13px;
+    }
+
+    .q-palette-foot {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 9px 14px;
+        border-top: 1px solid var(--border);
+        background: var(--ground);
+        font-size: 12px;
+        color: var(--text-muted);
+    }
+
+    .q-palette-foot kbd {
+        margin-right: 3px;
+    }
+
+    @media (max-width: 640px) {
+        .q-palette-scrim {
+            padding: 12px;
+            padding-top: 12px;
+        }
+
+        .q-palette-foot {
+            display: none;
+        }
     }
 
     .q-invite {
@@ -412,7 +694,7 @@
         place-items: center;
         border-radius: 999px;
         font-weight: 600;
-        color: #26241f;
+        color: var(--on-member);
         flex: none;
         letter-spacing: 0.01em;
         user-select: none;
@@ -489,6 +771,277 @@
         text-align: left;
     }
 
+    /* --- Stage-aware overview ---------------------------------------------- */
+
+    .q-stage-track {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        margin-top: 14px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .q-stage-step {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 13px;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    /* The connector between steps, drawn before every step but the first. */
+    .q-stage-step + .q-stage-step::before {
+        content: "";
+        width: 28px;
+        height: 1px;
+        margin: 0 10px;
+        background: var(--border-strong);
+    }
+
+    .q-stage-step[data-state="done"] + .q-stage-step::before {
+        background: var(--primary-line);
+    }
+
+    .q-stage-dot {
+        display: grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        border: 1.5px solid var(--border-strong);
+        background: var(--surface);
+        color: var(--on-primary);
+        flex: none;
+    }
+
+    .q-stage-step[data-state="done"] .q-stage-dot {
+        background: var(--primary);
+        border-color: var(--primary);
+    }
+
+    .q-stage-step[data-state="current"] {
+        color: var(--text);
+        font-weight: 600;
+    }
+
+    .q-stage-step[data-state="current"] .q-stage-dot {
+        border: 5px solid var(--primary);
+        box-shadow: 0 0 0 3px var(--primary-tint);
+    }
+
+    /* Phones: four dots on one line, and only the current step's name
+       visible (the others stay in the accessible name), so the stage reads
+       at a glance instead of wrapping or scrolling out of sight. */
+    @media (max-width: 640px) {
+        .q-stage-step + .q-stage-step::before {
+            width: 16px;
+            margin: 0 6px;
+        }
+
+        .q-stage-step:not([data-state="current"]) .q-stage-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+        }
+    }
+
+    .q-stage-card {
+        padding: 24px;
+        position: relative;
+        overflow: hidden;
+        /* A wash of the accent from the top edge: the one card on the page
+           that says where the trip is, set apart without a heavier border. */
+        background:
+            linear-gradient(180deg, var(--primary-tint) 0, transparent 120px),
+            var(--surface);
+    }
+
+    .q-stage-headline {
+        margin-top: 0;
+        font-size: 26px;
+        font-weight: 650;
+        line-height: 1.2;
+        letter-spacing: -0.022em;
+        text-wrap: balance;
+    }
+
+    .q-stage-detail {
+        margin-top: 8px;
+        font-size: 15px;
+        color: var(--text-muted);
+        text-wrap: pretty;
+        max-width: 62ch;
+    }
+
+    /* Supporting facts as one quiet inline line, label then value, so the
+       headline stays the only big statement on the card. */
+    .q-stage-facts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 20px;
+        margin-top: 14px;
+        font-size: 13.5px;
+    }
+
+    .q-stage-fact {
+        display: flex;
+        gap: 6px;
+    }
+
+    .q-stage-fact dt {
+        color: var(--text-muted);
+    }
+
+    .q-stage-fact dd {
+        font-weight: 600;
+    }
+
+    .q-person-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px 3px 3px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        font-size: 13px;
+    }
+
+    .q-you-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .q-you-row {
+        display: grid;
+        grid-template-columns: 128px 1fr;
+        gap: 10px;
+        font-size: 13.5px;
+    }
+
+    .q-you-row dt {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--text-muted);
+    }
+
+    .q-you-row dd {
+        font-weight: 500;
+        min-width: 0;
+    }
+
+    .q-you-missing {
+        color: var(--primary);
+        font-weight: 600;
+    }
+
+    .q-you-missing:hover {
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+
+    .q-todo {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0 -8px;
+        padding: 7px 8px;
+        border-radius: 6px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--text);
+    }
+
+    .q-todo svg {
+        color: var(--text-muted);
+        flex: none;
+    }
+
+    .q-todo:hover {
+        background: var(--hover);
+    }
+
+    .q-todo:hover svg:last-child {
+        color: var(--primary);
+    }
+
+    /* Balance: three related figures in one card, divided by hairlines. */
+    .q-summary-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .q-summary-strip > div {
+        padding: 18px 20px;
+        min-width: 0;
+    }
+
+    .q-summary-strip > div + div {
+        border-left: 1px solid var(--border);
+    }
+
+    .q-summary-strip dt {
+        font-size: 13px;
+        color: var(--text-muted);
+    }
+
+    .q-summary-strip dd {
+        margin: 2px 0 2px;
+        font-size: 24px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+    }
+
+    @media (max-width: 640px) {
+        .q-summary-strip {
+            grid-template-columns: 1fr;
+        }
+
+        .q-summary-strip > div {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-items: baseline;
+            column-gap: 12px;
+            padding: 12px 16px;
+        }
+
+        .q-summary-strip > div + div {
+            border-left: 0;
+            border-top: 1px solid var(--border);
+        }
+
+        .q-summary-strip dd {
+            font-size: 16px;
+            grid-column: 2;
+            grid-row: 1;
+        }
+
+        .q-summary-strip .q-caption {
+            grid-column: 1 / -1;
+        }
+    }
+
+    /* One remaining onboarding step, as a single line at every width. */
+    .q-setup-strip {
+        display: flex;
+        align-items: center;
+        flex-wrap: nowrap;
+        min-width: 0;
+        gap: 10px 14px;
+        padding: 10px 12px 10px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        font-size: 13.5px;
+    }
+
     /* --- Buttons ------------------------------------------------------------- */
 
     .q-btn {
@@ -511,6 +1064,19 @@
 
     .q-btn-primary:hover {
         background: var(--primary-hover);
+    }
+
+    /* A count inside a button: a small pill, the button's gap does the spacing. */
+    .q-btn-count {
+        display: inline-grid;
+        place-items: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: color-mix(in srgb, var(--on-primary) 22%, transparent);
+        font-size: 12px;
+        font-weight: 700;
     }
 
     .q-btn-secondary {
@@ -782,7 +1348,9 @@
         top: calc(50% - 8px);
         height: 16px;
         border-radius: 999px;
-        background: var(--primary);
+        /* Each person's own colour (set inline as --bar), the accent when
+           no member is attached. */
+        background: var(--bar, var(--primary));
         animation: q-grow 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
@@ -803,6 +1371,70 @@
         width: 0;
         border-left: 1px solid var(--border);
         pointer-events: none;
+    }
+
+    .q-now-line {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 0;
+        border-left: 2px solid var(--primary);
+    }
+
+    .q-now-line::before {
+        content: "";
+        position: absolute;
+        top: -3px;
+        left: -5px;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--primary);
+    }
+
+    /* An activity on the timeline: a numbered accent dot. Its name is in
+       the numbered list under the chart. */
+    .q-plan-marker {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        display: grid;
+        place-items: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font-size: 11px;
+        font-weight: 700;
+        box-shadow: 0 0 0 2px var(--surface);
+        z-index: 10;
+    }
+
+    .q-plan-marker-static {
+        position: static;
+        transform: none;
+        box-shadow: none;
+    }
+
+    .q-plan-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        margin-top: 14px;
+        font-size: 13px;
+    }
+
+    .q-plan-legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        border-radius: 6px;
+    }
+
+    .q-plan-legend-item:hover .font-medium {
+        text-decoration: underline;
+        text-underline-offset: 4px;
     }
 
     @keyframes q-grow {
@@ -833,7 +1465,7 @@
         background: var(--surface);
         border: 3px solid var(--primary);
         cursor: pointer;
-        box-shadow: 0 1px 3px rgba(38, 36, 31, 0.2);
+        box-shadow: 0 1px 3px rgba(31, 29, 36, 0.2);
         transition: transform 150ms ease-out;
     }
 
@@ -848,7 +1480,22 @@
         background: var(--surface);
         border: 3px solid var(--primary);
         cursor: pointer;
-        box-shadow: 0 1px 3px rgba(38, 36, 31, 0.2);
+        box-shadow: 0 1px 3px rgba(31, 29, 36, 0.2);
+    }
+
+    .q-rebalance-stop {
+        color: var(--text-muted);
+        padding: 2px 0;
+        transition: color 150ms ease-out;
+    }
+
+    .q-rebalance-stop:hover {
+        color: var(--text);
+    }
+
+    .q-rebalance-stop[data-active] {
+        color: var(--primary);
+        font-weight: 600;
     }
 
     /* --- Inputs -------------------------------------------------------------- */
@@ -1022,7 +1669,7 @@
     .q-scrim {
         position: fixed;
         inset: 0;
-        background: rgba(38, 36, 31, 0.42);
+        background: rgba(31, 29, 36, 0.42);
         z-index: 60;
         display: grid;
         place-items: center;
@@ -1093,8 +1740,8 @@
         align-items: center;
         gap: 3px;
         padding: 6px 2px;
-        border-radius: 6px;
-        font-size: 10px;
+        border-radius: 8px;
+        font-size: 11px;
         font-weight: 600;
         color: var(--text-muted);
         position: relative;
@@ -1224,6 +1871,11 @@
 
         .q-topbar {
             padding: 12px 16px;
+        }
+
+        .q-section-tabs {
+            display: flex;
+            top: 61px;
         }
 
         .q-content {

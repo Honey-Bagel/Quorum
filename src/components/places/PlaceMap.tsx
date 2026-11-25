@@ -60,15 +60,15 @@ function pinElement(p: MapPoint): HTMLElement {
     dot.textContent = p.glyph || GLYPH[p.kind];
     const palette =
         p.kind === "destination"
-            ? "background:var(--primary,#3f6034);color:var(--on-primary,#fff);"
+            ? "background:var(--primary,#5b3fd4);color:var(--on-primary,#fff);"
             : p.kind === "origin"
-              ? `background:${p.tone ?? "var(--primary-tint,#e8f0e6)"};color:#26241f;`
+              ? `background:${p.tone ?? "var(--primary,#5b3fd4)"};color:var(--on-member,#fff);`
               : p.kind === "lodging"
-                ? "background:var(--surface,#fff);color:var(--primary,#3f6034);"
-                : "background:var(--primary-tint,#e8f0e6);color:var(--primary,#3f6034);";
+                ? "background:var(--surface,#fff);color:var(--primary,#5b3fd4);"
+                : "background:var(--primary-tint,#efebfd);color:var(--primary,#5b3fd4);";
     dot.style.cssText =
         "width:26px;height:26px;border-radius:999px;display:grid;place-items:center;" +
-        "font:600 12px var(--font-sans,sans-serif);border:2px solid var(--primary,#3f6034);" +
+        "font:600 12px var(--font-sans,sans-serif);border:2px solid var(--primary,#5b3fd4);" +
         "box-shadow:0 1px 3px rgba(0,0,0,.35);" +
         palette;
     wrap.appendChild(dot);
@@ -79,8 +79,8 @@ function pinElement(p: MapPoint): HTMLElement {
         label.style.cssText =
             "padding:1px 6px;border-radius:4px;white-space:nowrap;max-width:140px;overflow:hidden;" +
             "text-overflow:ellipsis;font:600 12px var(--font-sans,sans-serif);" +
-            "background:var(--surface,#fff);color:var(--text,#26241f);" +
-            "border:1px solid var(--border-strong,#d8d3c7);";
+            "background:var(--surface,#fff);color:var(--text,#1f1d24);" +
+            "border:1px solid var(--border-strong,#d6d3cc);";
         wrap.appendChild(label);
     }
     return wrap;
@@ -88,11 +88,11 @@ function pinElement(p: MapPoint): HTMLElement {
 
 function infoContent(p: MapPoint): HTMLElement {
     const box = document.createElement("div");
-    box.style.cssText = "font:14px var(--font-sans,sans-serif);color:#26241f;max-width:220px;";
+    box.style.cssText = "font:14px var(--font-sans,sans-serif);color:#1f1d24;max-width:220px;";
 
     const kind = document.createElement("div");
     kind.textContent = KIND_NAME[p.kind];
-    kind.style.cssText = "font-size:12px;color:#6e6a60;";
+    kind.style.cssText = "font-size:12px;color:#6b6873;";
     box.appendChild(kind);
 
     const title = document.createElement("div");
@@ -103,7 +103,7 @@ function infoContent(p: MapPoint): HTMLElement {
     if (p.detail) {
         const detail = document.createElement("div");
         detail.textContent = p.detail;
-        detail.style.cssText = "font-size:13px;color:#6e6a60;";
+        detail.style.cssText = "font-size:13px;color:#6b6873;";
         box.appendChild(detail);
     }
     if (p.href) {
@@ -112,7 +112,7 @@ function infoContent(p: MapPoint): HTMLElement {
         link.target = "_blank";
         link.rel = "noopener noreferrer";
         link.textContent = "Open in Maps";
-        link.style.cssText = "display:inline-block;margin-top:4px;color:#3f6034;font-weight:600;";
+        link.style.cssText = "display:inline-block;margin-top:4px;color:#5b3fd4;font-weight:600;";
         box.appendChild(link);
     }
     return box;

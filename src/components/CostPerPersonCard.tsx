@@ -16,7 +16,7 @@
 
 import Link from "next/link";
 import { CircleAlert } from "lucide-react";
-import { Avatar } from "@/components/Avatar";
+import { Avatar, memberTone } from "@/components/Avatar";
 import { money } from "@/lib/format";
 import type { CostModel } from "@/lib/overview";
 
@@ -65,8 +65,14 @@ export function CostPerPersonCard({
                                 {/* Decorative: the figure beside it is the real value. */}
                                 <span className="h-2 rounded-full bg-[var(--border)]" aria-hidden="true">
                                     <span
-                                        className="block h-2 rounded-full bg-[var(--burden-shared)]"
-                                        style={{ width: `${Math.round(row.barFraction * 100)}%` }}
+                                        className="block h-2 rounded-full"
+                                        // The person's own colour, the same as their
+                                        // avatar and timeline bar; the name and the
+                                        // figure beside it carry the meaning.
+                                        style={{
+                                            width: `${Math.round(row.barFraction * 100)}%`,
+                                            background: memberTone(row.colorIndex),
+                                        }}
                                     />
                                 </span>
 

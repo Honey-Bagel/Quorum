@@ -22,7 +22,8 @@
  * geometry is epoch milliseconds, which carry no zone.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { clearIntent, onIntent, peekIntent } from "@/lib/intent";
 import Link from "next/link";
 import {
     Beer,
@@ -137,8 +138,16 @@ export function ActivitiesScreen({
     const [filter, setFilter] = useState<Filter>("all");
     const [view, setView] = useState<"list" | "map">("list");
     const [dialog, setDialog] = useState<{ open: boolean; edit: ActivityView | null; key: number }>(
-        { open: false, edit: null, key: 0 },
+        () => ({ open: Boolean(peekIntent(tripId, "activities")), edit: null, key: 0 }),
     );
+
+    // "Propose an activity" from the command palette.
+    useEffect(() => {
+        clearIntent(tripId, "activities");
+        return onIntent(tripId, "activities", () =>
+            setDialog((d) => ({ open: true, edit: null, key: d.key + 1 })),
+        );
+    }, [tripId]);
 
     const counts = useMemo(
         () => ({

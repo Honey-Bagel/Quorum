@@ -42,8 +42,8 @@ export default async function InviteImage({ params }: { params: Promise<{ code: 
                     height: "100%",
                     display: "flex",
                     flexDirection: "column",
-                    background: "#faf9f6",
-                    color: "#26241f",
+                    background: "#faf9f7",
+                    color: "#1f1d24",
                     fontFamily: "Inter",
                     padding: "64px",
                 }}
@@ -52,7 +52,7 @@ export default async function InviteImage({ params }: { params: Promise<{ code: 
                     {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders <img>, not next/image */}
                     <img src={markDataUri({ size: 52, id: "og" })} width={52} height={52} alt="" />
                     <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: "-0.02em" }}>Quorum</span>
-                    <span style={{ marginLeft: "auto", fontSize: 24, color: "#6e6a60" }}>You&apos;re invited</span>
+                    <span style={{ marginLeft: "auto", fontSize: 24, color: "#6b6873" }}>You&apos;re invited</span>
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
@@ -68,7 +68,7 @@ export default async function InviteImage({ params }: { params: Promise<{ code: 
                         {title}
                     </div>
                     {preview && (
-                        <div style={{ display: "flex", marginTop: 28, fontSize: 32, color: "#6e6a60" }}>
+                        <div style={{ display: "flex", marginTop: 28, fontSize: 32, color: "#6b6873" }}>
                             {[preview.destination, dates].filter(Boolean).join("  ·  ")}
                         </div>
                     )}
@@ -78,7 +78,7 @@ export default async function InviteImage({ params }: { params: Promise<{ code: 
                     {counts && (
                         <span
                             style={{
-                                background: "#3f6034",
+                                background: "#5b3fd4",
                                 color: "#ffffff",
                                 borderRadius: 10,
                                 padding: "10px 18px",
@@ -89,7 +89,7 @@ export default async function InviteImage({ params }: { params: Promise<{ code: 
                             {counts}
                         </span>
                     )}
-                    <span style={{ fontSize: 24, color: "#6e6a60" }}>
+                    <span style={{ fontSize: 24, color: "#6b6873" }}>
                         When everyone is there, and what it cost each of you.
                     </span>
                 </div>

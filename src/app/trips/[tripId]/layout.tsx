@@ -9,11 +9,12 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { NotAMemberError, NotAuthenticatedError } from "@/lib/auth";
-import { getNavCounts, getTripContext } from "@/lib/trips";
+import { getNavCounts, getTripContext, listMyTrips } from "@/lib/trips";
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
-import { MobileTabBar } from "@/components/TripNav";
+import { MobileTabBar, SectionTabs } from "@/components/TripNav";
 import { PageLabel } from "@/components/PageLabel";
+import { CommandPalette } from "@/components/CommandPalette";
 
 /**
  * "Journeys · Kumoricon 2026 · Quorum", so tabs and history tell trips and
@@ -58,6 +59,9 @@ export default async function TripLayout({
     // It runs the same cached membership check; a reader without access gets
     // null here and the not-found page below, never a count.
     const countsPromise = getNavCounts(tripId).catch(() => null);
+    // The viewer's other trips, for "switch trip" in the command palette.
+    // Their own memberships only, so it leaks nothing.
+    const tripsPromise = listMyTrips().catch(() => []);
 
     try {
         ctx = await getTripContext(tripId);
@@ -77,6 +81,9 @@ export default async function TripLayout({
 
     const { trip, members, membership, user } = ctx;
     const counts = (await countsPromise) ?? undefined;
+    const otherTrips = (await tripsPromise)
+        .filter((t) => t.id !== trip.id)
+        .map((t) => ({ id: t.id, name: t.name }));
     const viewer = members.find((m) => m.userId === user.id) ?? {
         membershipId: membership.id,
         userId: user.id,
@@ -106,12 +113,15 @@ export default async function TripLayout({
                     viewer={viewer}
                 />
 
+                <SectionTabs tripId={trip.id} counts={counts} />
+
                 <main id="main" className="q-content">
                     {children}
                 </main>
             </div>
 
-            <MobileTabBar tripId={trip.id} counts={counts} />
+            <MobileTabBar tripId={trip.id} />
+            <CommandPalette tripId={trip.id} otherTrips={otherTrips} />
         </div>
     );
 }

@@ -103,7 +103,7 @@ function pinElement(): HTMLElement {
     dot.style.cssText =
         "width:32px;height:32px;border-radius:999px;display:grid;place-items:center;" +
         "font:600 15px var(--font-sans,sans-serif);border:3px solid var(--surface,#fff);" +
-        "background:var(--primary,#3f6034);color:var(--on-primary,#fff);" +
+        "background:var(--primary,#5b3fd4);color:var(--on-primary,#fff);" +
         "box-shadow:0 2px 6px rgba(0,0,0,.45);cursor:grab;";
     return dot;
 }
