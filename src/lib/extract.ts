@@ -79,48 +79,63 @@ Rules:
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-const EXTRACT_TOOL = {
-    name: "record_confirmation",
-    description: "Record the travel details found in the pasted confirmation.",
-    input_schema: {
-        type: "object" as const,
-        properties: {
-            documentType: {
-                type: "string",
-                enum: ["flight", "train", "hotel", "unknown"],
-            },
-            segments: {
-                type: "array",
-                items: {
-                    type: "object",
-                    properties: {
-                        kind: { type: "string", enum: ["arrival", "departure"] },
-                        localDateTime: {
-                            type: ["string", "null"],
-                            description: "ISO 8601 local wall-clock, no zone suffix.",
-                        },
-                        ianaTimezone: { type: ["string", "null"] },
-                        origin: { type: ["string", "null"] },
-                        destination: { type: ["string", "null"] },
-                        carrier: { type: ["string", "null"] },
-                        confirmationCode: { type: ["string", "null"] },
-                        costCents: {
-                            type: ["integer", "null"],
-                            description: "Fare in minor units of `currency`.",
-                        },
-                        currency: {
-                            type: ["string", "null"],
-                            description: "ISO 4217 code the fare is priced in, e.g. USD, JPY.",
-                        },
-                    },
-                    required: ["kind"],
-                },
-            },
-            uncertainFields: { type: "array", items: { type: "string" } },
-            notes: { type: ["string", "null"] },
+/**
+ * The JSON shape the response is constrained to (structured outputs). Current
+ * models reject a forced tool call, so the schema goes in
+ * `output_config.format` instead. Every object must say
+ * `additionalProperties: false`; every field is listed as required and
+ * nullable, so "not on the confirmation" is an explicit null.
+ */
+const OUTPUT_SCHEMA = {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+        documentType: {
+            type: "string",
+            enum: ["flight", "train", "hotel", "unknown"],
         },
-        required: ["documentType", "segments", "uncertainFields"],
+        segments: {
+            type: "array",
+            items: {
+                type: "object",
+                additionalProperties: false,
+                properties: {
+                    kind: { type: "string", enum: ["arrival", "departure"] },
+                    localDateTime: {
+                        type: ["string", "null"],
+                        description: "ISO 8601 local wall-clock, no zone suffix.",
+                    },
+                    ianaTimezone: { type: ["string", "null"] },
+                    origin: { type: ["string", "null"] },
+                    destination: { type: ["string", "null"] },
+                    carrier: { type: ["string", "null"] },
+                    confirmationCode: { type: ["string", "null"] },
+                    costCents: {
+                        type: ["integer", "null"],
+                        description: "Fare in minor units of `currency`.",
+                    },
+                    currency: {
+                        type: ["string", "null"],
+                        description: "ISO 4217 code the fare is priced in, e.g. USD, JPY.",
+                    },
+                },
+                required: [
+                    "kind",
+                    "localDateTime",
+                    "ianaTimezone",
+                    "origin",
+                    "destination",
+                    "carrier",
+                    "confirmationCode",
+                    "costCents",
+                    "currency",
+                ],
+            },
+        },
+        uncertainFields: { type: "array", items: { type: "string" } },
+        notes: { type: ["string", "null"] },
     },
+    required: ["documentType", "segments", "uncertainFields", "notes"],
 };
 
 /**
@@ -185,22 +200,40 @@ export async function extractConfirmation(
     // this bounds cost and stops someone pasting a novel.
     const clipped = text.slice(0, 24_000);
 
-    const response = await client.messages.create({
+    const response = await client.beta.messages.create({
         model: MODEL,
-        max_tokens: 2048,
+        // Thinking is on by default and counts toward this ceiling, so leave
+        // room; the JSON itself is small.
+        max_tokens: 16000,
         system: SYSTEM_PROMPT,
-        tools: [EXTRACT_TOOL],
-        tool_choice: { type: "tool", name: "record_confirmation" },
+        output_config: {
+            // Reading a confirmation is lookup, not deep reasoning; keeps the
+            // paste-to-fields wait short.
+            effort: "low",
+            format: { type: "json_schema", schema: OUTPUT_SCHEMA },
+        },
+        // If the model declines, the API retries on another model in the same call.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
         messages: [{ role: "user", content: buildUserMessage(clipped, trip) }],
     });
 
-    const toolUse = response.content.find((block) => block.type === "tool_use");
-
-    if (!toolUse || toolUse.type !== "tool_use") {
+    if (response.stop_reason === "refusal" || response.stop_reason === "max_tokens") {
         throw new ExtractionError("Could not read that confirmation. Enter the details manually.");
     }
 
-    const parsed = extractionResultSchema.safeParse(toolUse.input);
+    const output = response.content
+        .flatMap((block) => (block.type === "text" ? [block.text] : []))
+        .join("");
+
+    let json: unknown;
+    try {
+        json = JSON.parse(output);
+    } catch {
+        throw new ExtractionError("Could not read that confirmation. Enter the details manually.");
+    }
+
+    const parsed = extractionResultSchema.safeParse(json);
 
     if (!parsed.success) {
         // The model returned something off-schema. Surface it as a normal
