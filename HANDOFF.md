@@ -1,3 +1,18 @@
+## Maps working + demo trip refreshed (2026-12-01)
+
+- **Maps never loaded with a key.** `loadGoogleMaps` resolved on the script's
+  `onload`, which with `loading=async` fires before `google.maps.importLibrary`
+  exists, so every map fell back to "could not load". It now waits for Google's
+  `callback=`. Verified in a browser: overview map, day plan, pin info windows,
+  Places autocomplete in settings.
+- **Crowded labels.** `pickLabels` (`map-model.ts`, tested) keeps a pin's name
+  label only when no more important labelled pin is within 12% of the map's
+  spread; labelled pins draw above unlabelled ones, the destination above all.
+- **Demo trip (Kumoricon) moved to Fri 11 - Sun 13 Dec** directly in the DB
+  (+28 days on dates, journeys, activities, expenses; deadline Sat 5 Dec) and
+  given real Places for every activity and stay. `scripts/seed-demo.ts` still
+  writes the old November dates with no places, so re-seeding undoes this.
+
 ## App redesign (2026-11-21)
 
 The user felt the app read as "just another planning app" and was clunky in

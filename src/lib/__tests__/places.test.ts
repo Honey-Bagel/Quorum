@@ -16,6 +16,7 @@ import {
     groupStays,
     memberLineColor,
     originLabel,
+    pickLabels,
     referenceInstantMs,
 } from "../places/map-model";
 
@@ -297,6 +298,34 @@ describe("groupStays", () => {
         expect(pins).toHaveLength(2);
         expect(pins[0].people).toEqual(["Maya", "Sam"]);
         expect(pins[1].people).toEqual(["Lee", "Kim"]);
+    });
+});
+
+describe("pickLabels", () => {
+    const portland = { id: "dest", lat: 45.515, lng: -122.678 };
+    const manila = { id: "maya", lat: 14.509, lng: 121.02 };
+    const toronto = { id: "jae", lat: 43.677, lng: -79.631 };
+    const chicago = { id: "alex", lat: 41.974, lng: -87.907 };
+    const seattle = { id: "sam", lat: 47.606, lng: -122.332 };
+    const vancouver = { id: "noah", lat: 49.283, lng: -123.121 };
+
+    it("labels pins that are far apart", () => {
+        expect(pickLabels([portland, manila, toronto])).toEqual(new Set(["dest", "maya", "jae"]));
+    });
+
+    it("drops labels that crowd an earlier, more important one", () => {
+        const labelled = pickLabels([portland, manila, toronto, chicago, vancouver, seattle]);
+        expect(labelled).toEqual(new Set(["dest", "maya", "jae"]));
+    });
+
+    it("keeps nearby labels when the whole map is that close", () => {
+        // A city-scale map: Seattle and Portland are the whole spread.
+        expect(pickLabels([portland, seattle])).toEqual(new Set(["dest", "sam"]));
+    });
+
+    it("handles one pin and none", () => {
+        expect(pickLabels([portland])).toEqual(new Set(["dest"]));
+        expect(pickLabels([])).toEqual(new Set());
     });
 });
 

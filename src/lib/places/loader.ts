@@ -19,20 +19,31 @@ export function mapsEnabled(): boolean {
 
 let pending: Promise<void> | null = null;
 
+const CALLBACK = "__quorumMapsReady";
+
 export function loadGoogleMaps(): Promise<void> {
     if (!mapsEnabled()) return Promise.reject(new Error("No Google Maps key configured."));
     if (typeof window === "undefined") return Promise.reject(new Error("Browser only."));
     if (typeof window.google?.maps?.importLibrary === "function") return Promise.resolve();
 
     pending ??= new Promise<void>((resolve, reject) => {
+        // With `loading=async` the script's `onload` fires before the API is
+        // defined, so `google.maps.importLibrary` is still undefined there.
+        // Google calls `callback` once the API is actually ready.
+        const w = window as unknown as Record<string, unknown>;
+        w[CALLBACK] = () => {
+            delete w[CALLBACK];
+            resolve();
+        };
         const script = document.createElement("script");
         script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(
             KEY,
-        )}&loading=async&v=weekly`;
+        )}&loading=async&v=weekly&callback=${CALLBACK}`;
         script.async = true;
-        script.onload = () => resolve();
         script.onerror = () => {
             pending = null;
+            delete w[CALLBACK];
+            script.remove();
             reject(new Error("Google Maps failed to load."));
         };
         document.head.appendChild(script);

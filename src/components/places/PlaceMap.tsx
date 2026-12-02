@@ -17,6 +17,7 @@
 import { useEffect, useRef, useState } from "react";
 import { loadGoogleMaps, MAP_ID } from "@/lib/places/loader";
 import { greatCircleMidpoint } from "@/lib/places/geo";
+import { pickLabels } from "@/lib/places/map-model";
 
 export interface MapPoint {
     id: string;
@@ -52,7 +53,13 @@ const KIND_NAME = {
     airport: "Airport",
 } as const;
 
-function pinElement(p: MapPoint): HTMLElement {
+/** Kinds that carry a name label under the pin, when there is room for it. */
+const LABELLED_KINDS = new Set<MapPoint["kind"]>(["destination", "origin", "airport"]);
+
+/** Destination on top, then stays and airports, so a crowd of origins never hides it. */
+const Z_INDEX = { destination: 4, lodging: 3, airport: 3, activity: 2, origin: 1 } as const;
+
+function pinElement(p: MapPoint, showLabel: boolean): HTMLElement {
     const wrap = document.createElement("div");
     wrap.style.cssText = "display:flex;flex-direction:column;align-items:center;gap:2px;";
 
@@ -73,7 +80,7 @@ function pinElement(p: MapPoint): HTMLElement {
         palette;
     wrap.appendChild(dot);
 
-    if (p.kind === "destination" || p.kind === "origin" || p.kind === "airport") {
+    if (showLabel) {
         const label = document.createElement("div");
         label.textContent = p.label;
         label.style.cssText =
@@ -163,16 +170,20 @@ export function PlaceMap({
                 cleanups.push(() => info.close());
 
                 const bounds = new LatLngBounds();
+                const labelled = pickLabels(points.filter((p) => LABELLED_KINDS.has(p.kind)));
 
                 for (const p of points) {
+                    const showLabel = labelled.has(p.id);
                     const marker = new AdvancedMarkerElement({
                         map: instance,
                         position: { lat: p.lat, lng: p.lng },
-                        content: pinElement(p),
+                        content: pinElement(p, showLabel),
                         title: `${KIND_NAME[p.kind]}: ${p.label}`,
                         gmpClickable: true,
+                        // A label sits above unlabelled pins of the same kind.
+                        zIndex: Z_INDEX[p.kind] * 2 + (showLabel ? 1 : 0),
                     });
-                    marker.addListener("click", () => {
+                    marker.addEventListener("gmp-click", () => {
                         info.setContent(infoContent(p));
                         info.open({ map: instance, anchor: marker });
                     });

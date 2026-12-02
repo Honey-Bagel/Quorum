@@ -171,6 +171,38 @@ export function groupStays(stays: StayInput[]): StayPin[] {
     return [...byKey.values()];
 }
 
+export interface LabelCandidate {
+    id: string;
+    lat: number;
+    lng: number;
+}
+
+/**
+ * Which pins get a name label under them, so labels do not pile up where pins
+ * crowd (Seattle, Vancouver and Portland on a map that also reaches Manila).
+ *
+ * Candidates arrive most important first. Walking that order, a label is kept
+ * only when no already-labelled pin sits within `fraction` of the candidates'
+ * widest spread; a map fitted to that spread draws a label about that wide.
+ * A pin without a label still has its initials, its hover title, its info box
+ * and its row in the list beside the map.
+ */
+export function pickLabels(candidates: LabelCandidate[], fraction = 0.12): Set<string> {
+    let span = 0;
+    for (let i = 0; i < candidates.length; i++) {
+        for (let j = i + 1; j < candidates.length; j++) {
+            span = Math.max(span, haversineKm(candidates[i], candidates[j]));
+        }
+    }
+    const minKm = span * fraction;
+
+    const kept: LabelCandidate[] = [];
+    for (const c of candidates) {
+        if (kept.every((k) => haversineKm(k, c) >= minKm)) kept.push(c);
+    }
+    return new Set(kept.map((k) => k.id));
+}
+
 /**
  * The instant to read time differences at: noon UTC on the trip's start date,
  * else the earliest arrival, else null (the difference is then left out rather
